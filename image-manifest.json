@@ -1,0 +1,168 @@
+[
+    {
+        "Id": "sha256:ddbedd7da07eab7ba3dccdd5c085590ed8923e0b49a63afc33177841b700b12f",
+        "RepoTags": [
+            "gowalla-app:1.0.0"
+        ],
+        "RepoDigests": [
+            "gowalla-app@sha256:ddbedd7da07eab7ba3dccdd5c085590ed8923e0b49a63afc33177841b700b12f"
+        ],
+        "Comment": "buildkit.dockerfile.v0",
+        "Created": "2026-11-28T10:37:46.459694375Z",
+        "Config": {
+            "User": "gowalla",
+            "Env": [
+                "PATH=/usr/local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+                "LANG=C.UTF-8",
+                "GPG_KEY=7169605F62C751356D054A26A821E680E5FA6305",
+                "PYTHON_VERSION=3.12.11",
+                "PYTHON_SHA256=c30bb24b7f1e9a19b11b55a546434f74e739bb4c271a3e3a80ff4380d49f7adb",
+                "PYTHONUNBUFFERED=1",
+                "RUNTIME_DIR=/runtime"
+            ],
+            "Cmd": [
+                "uvicorn",
+                "app.main:app",
+                "--host",
+                "0.0.0.0",
+                "--port",
+                "8000"
+            ],
+            "WorkingDir": "/srv",
+            "ArgsEscaped": true
+        },
+        "Architecture": "amd64",
+        "Os": "linux",
+        "Size": 242984647,
+        "RootFS": {
+            "Type": "layers",
+            "Layers": [
+                "sha256:aca83606673032726b42f8e1396ceb979c32bfb26b602732baf699053e46b33e",
+                "sha256:9cec99e910cbef45442323a31a04c92b5c14dddf236dd769d02c54af99e56d6d",
+                "sha256:4858806d59148b044f1fb5491f84963f5742556eefa0ce9de13717e1a195edae",
+                "sha256:6bcbbe0b3546e8b3e707223aee64fd1c2d220d8d8c6834829e392648f38d5b6e",
+                "sha256:5f70bf18a086007016e948b04aed3b82103a36bea41755b6cddfaf10ace3c6ef",
+                "sha256:2bf218c55c42ba3c01319e3994b5e9eae9fa07d1db51d29c47149dc3c9fcd614",
+                "sha256:9dbdd016828b2d255873cb7e83eb788b5122b45c55b884229b14bc548ef1fa09",
+                "sha256:c5841709e2f69e64917f51da1a50dc19e04e1264667616ebfc7989a4ce8980b5",
+                "sha256:27fcc47948c3563958c2ed6e8ab3b01a1689490978447a16c3d597c9dcd07859",
+                "sha256:72b2522ea5d4f4cc64c2d15c0398413783717e2654269d43646669e8ada1b27c",
+                "sha256:d01382683ec1b755653950736623656a09c5888383fe3e128934d39785a37283"
+            ]
+        },
+        "Metadata": {
+            "LastTagTime": "2026-11-28T10:49:13.654970114Z"
+        },
+        "Descriptor": {
+            "mediaType": "application/vnd.oci.image.manifest.v1+json",
+            "digest": "sha256:ddbedd7da07eab7ba3dccdd5c085590ed8923e0b49a63afc33177841b700b12f",
+            "size": 2381,
+            "annotations": {
+                "io.containerd.image.name": "docker.io/library/gowalla-app:1.0.0",
+                "org.opencontainers.image.ref.name": "1.0.0"
+            }
+        }
+    },
+    {
+        "Id": "sha256:8278ded5ba95ddd88a75914436170092a835505505ca029549eca243aa4e0f3f",
+        "RepoTags": [
+            "gowalla-db:1.0.0"
+        ],
+        "RepoDigests": [
+            "gowalla-db@sha256:8278ded5ba95ddd88a75914436170092a835505505ca029549eca243aa4e0f3f"
+        ],
+        "Comment": "buildkit.dockerfile.v0",
+        "Created": "2026-11-25T04:47:37.519031952Z",
+        "Config": {
+            "ExposedPorts": {
+                "5432/tcp": {}
+            },
+            "Env": [
+                "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/lib/postgresql/17/bin",
+                "GOSU_VERSION=1.19",
+                "LANG=en_US.utf8",
+                "PG_MAJOR=17",
+                "PG_VERSION=17.10-1.pgdg13+1",
+                "PGDATA=/var/lib/postgresql/data",
+                "CITUS_VERSION=14.2.0.citus-1"
+            ],
+            "Entrypoint": [
+                "/usr/local/bin/gowalla-entrypoint.sh"
+            ],
+            "Cmd": [
+                "postgres"
+            ],
+            "Volumes": {
+                "/var/lib/postgresql/data": {}
+            },
+            "Labels": {
+                "com.docker.compose.project": "gowalla",
+                "com.docker.compose.service": "coordinator",
+                "com.docker.compose.version": "5.7.1",
+                "maintainer": "Citus Data https://citusdata.com",
+                "org.label-schema.description": "Scalable PostgreSQL for multi-tenant and real-time workloads",
+                "org.label-schema.name": "Citus",
+                "org.label-schema.schema-version": "1.0",
+                "org.label-schema.url": "https://www.citusdata.com",
+                "org.label-schema.vcs-url": "https://github.com/citusdata/citus",
+                "org.label-schema.vendor": "Citus Data, Inc.",
+                "org.label-schema.version": "14.2.0"
+            },
+            "StopSignal": "SIGINT",
+            "ArgsEscaped": true,
+            "Healthcheck": {
+                "Test": [
+                    "CMD-SHELL",
+                    "./pg_healthcheck"
+                ],
+                "Interval": 4000000000,
+                "StartPeriod": 6000000000
+            }
+        },
+        "Architecture": "amd64",
+        "Os": "linux",
+        "Size": 1099696675,
+        "RootFS": {
+            "Type": "layers",
+            "Layers": [
+                "sha256:6f94328331290cbd81edab450664d42da7b64c191416c9346cd5d28c84f76035",
+                "sha256:3be15a299cafdbefe30442bc6dcf2703639aa9c14d850bd86cb2c0e4d6dd22ff",
+                "sha256:916ae418358867359a3a7ddb7c5b73eeda99219985486a9c04448dd51617d762",
+                "sha256:ff6289cdc287869d26de210990cf11e7530f8294ad070afd046d34e293bcc6d3",
+                "sha256:69208d4c6a68ddc4efa9d3d8e7808bd3609989400507135e199acb472976794d",
+                "sha256:c5679970196f51acfb265a81fffe3dc37afb4f1ab8942cedc6b569d2a7ab0769",
+                "sha256:90169c55309290e9ea32afe90393c8b9d3f78e9c2c08a99541059cbf4ef07000",
+                "sha256:3a6733049c21ebb63e20554d5c4c323c6158c3322f3fe4cc7933d42ccacddfbf",
+                "sha256:6f921b2bf16d3278b82bff0b09925526a63148754d2f1054be158bb50e76f632",
+                "sha256:47a15904820b7f24b6a8f1c477e1ded61cf2116057cb1ff14e968f0716b5f7b5",
+                "sha256:17416725333edcf755a0bb39453cfdd5641f818398b96fd98fda9e435c0af1ab",
+                "sha256:fdb0dd5bb0996ea5d989c8e7c0c648f4bb7b281a4dd36cb0a057b8279409485f",
+                "sha256:64bafa4988a79836007d158d4b395a1c2bc33212fbf0ebabf1b9b75471199879",
+                "sha256:0dd6a0642e413cdc5f9e18c5861506befc14822e492a1826f76040b3dce15901",
+                "sha256:2155c9ee8f15cb4de8a3d97e53304f294551ff67515fb642d436c551f24e7a73",
+                "sha256:6b2084be2d79a98a86c6d32ea11db46fddd3b2939f89609216faca45f795cf65",
+                "sha256:376776c7238d401ee9ab38f210c57761b21196dc56e508ab6e91bd898d8d01bd",
+                "sha256:56596ae3abd30d40f4e27b94500c62f552301a2dc0d7c88aa2ec7d3126d2f0aa",
+                "sha256:b0e1caf1d911fd6d8b943f202213788fdb5ec1f6e62e8f82cec7e2137ded3811",
+                "sha256:1d67435f74e3d2fb18a0e4f5d6c598e23e97ecd73b0fe2b1a45543cebf2026b8",
+                "sha256:ef9645a8a1ccd2c3fdac95df66b12b81ab80a62f3eae31bec105f6f31497bf9c",
+                "sha256:19f618730411ebc3ec4225829e429e722efdbce28b3dae0b3a74ce24e46e35ed",
+                "sha256:b1f88a6717c5175f047223b40729feb145efb2bf3b2f05e96789679d27ff92f0",
+                "sha256:1a7c84b3102120084ec27fbf4cc809016238430fbbadc48202264e81ba033cb9",
+                "sha256:5f70bf18a086007016e948b04aed3b82103a36bea41755b6cddfaf10ace3c6ef"
+            ]
+        },
+        "Metadata": {
+            "LastTagTime": "2026-11-28T10:49:13.660430441Z"
+        },
+        "Descriptor": {
+            "mediaType": "application/vnd.oci.image.manifest.v1+json",
+            "digest": "sha256:8278ded5ba95ddd88a75914436170092a835505505ca029549eca243aa4e0f3f",
+            "size": 5033,
+            "annotations": {
+                "io.containerd.image.name": "docker.io/library/gowalla-db:1.0.0",
+                "org.opencontainers.image.ref.name": "1.0.0"
+            }
+        }
+    }
+]

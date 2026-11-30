@@ -1,0 +1,110 @@
+name: gowalla
+x-db: &db
+  image: gowalla-db:1.0.0
+  environment: &db-env
+    POSTGRES_DB: gowalla
+    POSTGRES_USER: postgres
+    POSTGRES_PASSWORD: ${DB_PASSWORD:?Run scripts/Configure.ps1 first}
+    APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Run Configure.ps1}
+    POSTGRES_HOST_AUTH_METHOD: scram-sha-256
+  command: ["postgres", "-c", "shared_preload_libraries=citus", "-c", "max_prepared_transactions=200", "-c", "max_connections=150", "-c", "shared_buffers=${DB_SHARED_BUFFERS:-256MB}", "-c", "max_wal_size=${DB_MAX_WAL_SIZE:-2GB}"]
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d gowalla"]
+    interval: 5s
+    timeout: 5s
+    retries: 30
+  restart: unless-stopped
+services:
+  coordinator:
+    <<: *db
+    build:
+      context: .
+      dockerfile: db/Dockerfile
+    volumes: ["coordinator-data:/var/lib/postgresql/data"]
+  worker1:
+    <<: *db
+    volumes: ["worker1-data:/var/lib/postgresql/data"]
+  worker2:
+    <<: *db
+    volumes: ["worker2-data:/var/lib/postgresql/data"]
+  init:
+    image: gowalla-app:1.0.0
+    build: .
+    environment: &app-env
+      DATABASE_URL: postgresql://postgres:${DB_PASSWORD}@coordinator:5432/gowalla
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Run Configure.ps1}
+      API_ADMIN_PASSWORD: ${API_ADMIN_PASSWORD:?Run Configure.ps1}
+      API_VIEWER_PASSWORD: ${API_VIEWER_PASSWORD:?Run Configure.ps1}
+      TOKEN_SECRET: ${TOKEN_SECRET:?Run Configure.ps1}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8000,http://127.0.0.1:8000}
+      RUNTIME_DIR: /runtime
+      MAX_UPLOAD_BYTES: ${MAX_UPLOAD_BYTES:-2147483648}
+    command: ["python", "-m", "app.bootstrap"]
+    depends_on:
+      coordinator: {condition: service_healthy}
+      worker1: {condition: service_healthy}
+      worker2: {condition: service_healthy}
+  api:
+    image: gowalla-app:1.0.0
+    environment:
+      <<: *app-env
+      DATABASE_URL: postgresql://gowalla_app:${APP_DB_PASSWORD}@coordinator:5432/gowalla
+    ports: ["${BIND_ADDRESS:-127.0.0.1}:${API_PORT:-8000}:8000"]
+    volumes:
+      - "${RUNTIME_DIR:?Run Configure.ps1}:/runtime"
+      - type: bind
+        source: ./app/main.py
+        target: /srv/app/main.py
+        read_only: true
+      - type: bind
+        source: ./web/index.html
+        target: /srv/web/index.html
+        read_only: true
+    depends_on:
+      init: {condition: service_completed_successfully}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+  gateway:
+    image: gowalla-app:1.0.0
+    working_dir: /gateway
+    command: ["python", "-m", "uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8080"]
+    environment:
+      API_BASE: http://api:8000
+      VIEWER_USER: viewer
+      VIEWER_PASS: ${API_VIEWER_PASSWORD:?Run Configure.ps1}
+      APP_HOST: 0.0.0.0
+      APP_PORT: "8080"
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8000,http://127.0.0.1:8000}
+      PYTHONDONTWRITEBYTECODE: "1"
+    ports: ["127.0.0.1:8080:8080"]
+    volumes:
+      - type: bind
+        source: ./chaxun
+        target: /gateway
+        read_only: true
+    depends_on:
+      api: {condition: service_healthy}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=4)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+  jobs:
+    image: gowalla-app:1.0.0
+    environment:
+      <<: *app-env
+      DATABASE_URL: postgresql://gowalla_app:${APP_DB_PASSWORD}@coordinator:5432/gowalla
+    command: ["python", "-m", "app.worker"]
+    volumes: ["${RUNTIME_DIR:?Run Configure.ps1}:/runtime"]
+    depends_on:
+      init: {condition: service_completed_successfully}
+    restart: unless-stopped
+volumes:
+  coordinator-data:
+  worker1-data:
+  worker2-data:

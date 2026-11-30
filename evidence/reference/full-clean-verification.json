@@ -1,0 +1,12 @@
+{
+  "raw_rows": 6442892,
+  "clean_rows": 6442262,
+  "removed_rows": 630,
+  "file_duplicates": 601,
+  "zero_zero_kept": 135,
+  "rule_version": "group1-v2-adapter1",
+  "cleaned_sha256": "e9bc1d18547da77031856205bb8b86006fa4e3ce72a86b94e384513a29182347",
+  "elapsed_seconds": 140.83,
+  "matches_group1_sha256": true,
+  "output_directory": "E:\\cehui\\runtime\\verification\\full-clean-20261125"
+}

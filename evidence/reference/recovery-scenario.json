@@ -1,0 +1,11 @@
+{
+  "passed": true,
+  "task_id": "c5f6bfc8-3625-4950-ab39-fdf0b535ac42",
+  "test_rows": 100000,
+  "committed_before_pause": 60000,
+  "query_during_failure_status": 503,
+  "failure_state": "load_failed",
+  "final_inserted": 100000,
+  "final_duplicates": 0,
+  "exact_stored_rows": 100000
+}

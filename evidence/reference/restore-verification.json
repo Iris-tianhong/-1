@@ -1,0 +1,8 @@
+{
+  "passed": true,
+  "proof_checkin_id": "76c1c04a-ad4f-4e27-9c39-2a203680c433",
+  "exact_record_match": true,
+  "restored_stored_rows": 1,
+  "restored_active_rows": 1,
+  "api_url": "http://127.0.0.1:18002"
+}

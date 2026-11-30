@@ -1,0 +1,1581 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10263b">
+  <title>Gowalla 时空数据平台</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <style>
+    :root {
+      color-scheme: light;
+      --navy: #10263b;
+      --navy-2: #193950;
+      --ink: #1d3448;
+      --muted: #718497;
+      --line: #e3eaf0;
+      --paper: #fff;
+      --canvas: #f3f6f9;
+      --teal: #137f88;
+      --teal-soft: #e5f4f3;
+      --blue: #4775a8;
+      --amber: #9c6a19;
+      --red: #ad4b52;
+      --radius: 12px;
+      font: 14px/1.5 Inter, "Segoe UI", "Microsoft YaHei", sans-serif;
+      background: var(--canvas);
+      color: var(--ink);
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; }
+    button, input, select, textarea { font: inherit; }
+    button { cursor: pointer; }
+    button:disabled { cursor: not-allowed; opacity: .48; }
+    .app { min-height: 100vh; }
+    .sidebar {
+      position: fixed; inset: 0 auto 0 0; z-index: 20; width: 248px;
+      display: flex; flex-direction: column; padding: 22px 14px;
+      color: #dce8f0; background: var(--navy);
+    }
+    .brand { display: flex; gap: 12px; align-items: center; padding: 4px 10px 24px; }
+    .brand-mark {
+      display: grid; width: 38px; height: 38px; place-items: center;
+      border: 1px solid #456174; border-radius: 11px; color: #a7e4dc;
+      background: #19384d; font-size: 19px; font-weight: 700;
+    }
+    .brand-name { font-size: 15px; font-weight: 700; letter-spacing: .02em; }
+    .brand-sub { margin-top: 2px; color: #91a8b8; font-size: 11px; }
+    .nav-label { padding: 14px 12px 7px; color: #8098aa; font-size: 10px; font-weight: 700; letter-spacing: .12em; }
+    .nav { display: grid; gap: 4px; }
+    .nav button {
+      display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px;
+      border: 0; border-radius: 8px; color: #b8c8d4; background: transparent;
+      text-align: left; transition: background .16s ease, color .16s ease;
+    }
+    .nav button:hover { color: #fff; background: #1a384d; }
+    .nav button[aria-current="page"] { color: #f7ffff; background: #1c4857; box-shadow: inset 3px 0 #68c5bc; }
+    .nav-icon { width: 20px; color: #96b5c3; text-align: center; font-size: 16px; }
+    .side-note { margin-top: auto; padding: 14px 11px 3px; border-top: 1px solid #294052; color: #91a8b8; font-size: 11px; }
+    .main { min-height: 100vh; margin-left: 248px; }
+    .topbar {
+      position: sticky; top: 0; z-index: 10; display: flex; align-items: center;
+      min-height: 70px; padding: 12px 30px; border-bottom: 1px solid var(--line);
+      background: rgba(255,255,255,.94); backdrop-filter: blur(12px);
+    }
+    .top-title { min-width: 190px; }
+    .top-title strong { display: block; font-size: 16px; }
+    .breadcrumb { color: var(--muted); font-size: 11px; }
+    .top-actions { display: flex; align-items: center; gap: 9px; margin-left: auto; }
+    .service-state { display: inline-flex; align-items: center; gap: 7px; margin-right: 6px; color: var(--muted); font-size: 12px; }
+    .state-dot { width: 8px; height: 8px; border-radius: 50%; background: #a5b2bc; }
+    .state-dot.ok { background: #2a9b79; box-shadow: 0 0 0 3px #e2f4ee; }
+    .state-dot.bad { background: #bd555d; box-shadow: 0 0 0 3px #fae9e9; }
+    .top-login { display: flex; align-items: center; gap: 6px; }
+    .top-login input, .top-login select { width: auto; max-width: 190px; height: 34px; padding: 6px 9px; }
+    .top-login input[type="password"] { width: 150px; }
+    .top-user { display: none; align-items: center; gap: 8px; color: var(--muted); }
+    .api-settings { position: relative; }
+    .api-settings summary { color: #64798a; cursor: pointer; font-size: 11px; list-style: none; white-space: nowrap; }
+    .api-settings summary::-webkit-details-marker { display: none; }
+    .api-settings[open] .api-settings-popover { position: absolute; top: 28px; right: 0; z-index: 15; width: min(320px, 85vw); padding: 12px; border: 1px solid var(--line); border-radius: 9px; background: #fff; box-shadow: 0 8px 26px #142c4026; }
+    .api-settings-popover label { display: block; margin-bottom: 5px; color: var(--muted); font-size: 11px; }
+    .avatar { display: grid; width: 30px; height: 30px; place-items: center; border-radius: 50%; color: #176f76; background: var(--teal-soft); font-weight: 700; }
+    .content { width: min(1500px, 100%); margin: 0 auto; padding: 28px 30px 54px; }
+    .view { display: none; animation: appear .18s ease-out; }
+    .view.active { display: block; }
+    @keyframes appear { from { opacity: .65; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+    .page-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; margin: 0 0 20px; }
+    .page-heading h1 { margin: 0; font-size: 23px; letter-spacing: -.025em; }
+    .page-heading p { margin: 5px 0 0; color: var(--muted); }
+    .eyebrow { margin-bottom: 5px; color: var(--teal); font-size: 10px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; }
+    .panel, .metric {
+      border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper);
+      box-shadow: 0 3px 12px rgba(27,52,72,.035);
+    }
+    .panel { padding: 20px; }
+    .panel + .panel { margin-top: 16px; }
+    .panel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; margin-bottom: 16px; }
+    .panel-head h2, .panel h2 { margin: 0; font-size: 15px; }
+    .panel-head p { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+    .metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 16px; }
+    .metric { min-height: 132px; padding: 18px; }
+    .metric-top { display: flex; align-items: center; justify-content: space-between; color: var(--muted); font-size: 12px; }
+    .metric-icon { display: grid; width: 32px; height: 32px; place-items: center; border-radius: 9px; color: var(--teal); background: var(--teal-soft); font-size: 16px; }
+    .metric-value { margin-top: 13px; font-size: clamp(24px, 2.2vw, 32px); font-weight: 700; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+    .metric-note { margin-top: 3px; color: var(--muted); font-size: 11px; }
+    .overview-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(300px, .85fr); align-items: stretch; gap: 16px; }
+    .overview-grid > .panel { min-width: 0; }
+    .overview-grid > .panel + .panel, .admin-grid > .panel + .panel { margin-top: 0; }
+    .node-list { display: grid; gap: 10px; }
+    .node-row { display: grid; grid-template-columns: minmax(120px, 1fr) auto auto; align-items: center; gap: 12px; padding: 11px 12px; border: 1px solid var(--line); border-radius: 9px; }
+    .node-name { font-weight: 650; }
+    .node-meta { overflow-wrap: anywhere; color: var(--muted); font-size: 11px; }
+    .badge { display: inline-flex; align-items: center; padding: 3px 8px; border-radius: 99px; color: #53687a; background: #edf2f6; font-size: 10px; }
+    .badge.good { color: #24735d; background: #e7f5ef; }
+    .badge.off { color: #8c5c22; background: #fbf1df; }
+    .callout { padding: 12px 14px; border-left: 3px solid #72bcb7; border-radius: 5px; color: #526a7c; background: #f1f8f8; font-size: 12px; }
+    .callout strong { color: var(--ink); }
+    .quick-actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 15px; }
+    .filters { display: grid; grid-template-columns: repeat(4, minmax(140px, 1fr)); gap: 12px; }
+    .field { min-width: 0; }
+    .field label { display: block; margin: 0 0 5px; color: #536b7d; font-size: 11px; font-weight: 650; }
+    .field input, .field select, .field textarea, .top-login input, .top-login select {
+      width: 100%; border: 1px solid #d5dfe7; border-radius: 7px; color: var(--ink); background: #fff;
+      outline: 0; transition: border-color .15s, box-shadow .15s;
+    }
+    .time-picker { position: relative; display: flex; min-width: 0; height: 38px; border: 1px solid #d5dfe7; border-radius: 7px; background: #fff; transition: border-color .15s, box-shadow .15s; }
+    .time-picker:focus-within { border-color: #57a6a6; box-shadow: 0 0 0 3px #57a6a626; }
+    .time-display { flex: 1 1 auto; width: 0; min-width: 0; min-height: 0; padding: 8px 9px; border: 0 !important; border-radius: 0 !important; color: var(--ink); background: transparent !important; font-variant-numeric: tabular-nums; }
+    .time-display::placeholder { color: #97a6b1; font-size: 11px; }
+    .time-display:focus { box-shadow: none !important; }
+    .time-calendar { position: relative; display: grid; flex: 0 0 34px; place-items: center; border: 0; border-radius: 0 6px 6px 0; color: #597386; background: #f7f9fa; cursor: pointer; }
+    .time-calendar:hover { color: var(--teal); background: #edf6f6; }
+    .time-popover { position: absolute; top: calc(100% + 6px); left: 0; z-index: 18; display: grid; grid-template-columns: minmax(150px, 1fr) 92px; gap: 8px; width: min(340px, calc(100vw - 36px)); padding: 10px; border: 1px solid var(--line); border-radius: 9px; background: #fff; box-shadow: 0 10px 28px #142c4026; }
+    .time-popover[hidden] { display: none; }
+    .time-popover label { grid-column: span 1; margin: 0; color: var(--muted); font-size: 10px; }
+    .time-popover input, .time-popover select { width: 100%; min-width: 0; min-height: 34px; padding: 6px 8px; }
+    .time-popover-actions { display: flex; grid-column: 1 / -1; justify-content: space-between; gap: 8px; }
+    input, select, textarea { min-height: 38px; padding: 8px 10px; }
+    textarea { min-height: 74px; resize: vertical; }
+    input:focus, select:focus, textarea:focus { border-color: #57a6a6; box-shadow: 0 0 0 3px rgba(19,127,136,.12); }
+    input::placeholder, textarea::placeholder { color: #9aa9b5; }
+    .filter-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 15px; }
+    .checkbox { display: inline-flex; align-items: center; gap: 7px; color: #5e7384; font-size: 12px; }
+    .checkbox input { min-height: 0; width: 15px; height: 15px; accent-color: var(--teal); }
+    .btn { display: inline-flex; justify-content: center; align-items: center; gap: 7px; min-height: 36px; padding: 7px 12px; border: 1px solid transparent; border-radius: 7px; color: #fff; background: var(--teal); font-weight: 650; transition: background .15s, transform .15s, border-color .15s; }
+    .btn:hover:not(:disabled) { background: #0e6f77; }
+    .btn:active:not(:disabled) { transform: translateY(1px); }
+    .btn.secondary { border-color: #d7e1e8; color: #385268; background: #fff; }
+    .btn.secondary:hover:not(:disabled) { border-color: #a9bdc9; background: #f6f9fb; }
+    .btn.ghost { border-color: transparent; color: #536b7d; background: transparent; }
+    .btn.danger { color: #fff; background: #a84c52; }
+    .btn.danger-outline { border-color: #e6c6c8; color: #9c3d44; background: #fff8f8; }
+    .btn.danger-outline:hover:not(:disabled) { border-color: #cf969a; background: #fff0f1; }
+    .btn.small { min-height: 29px; padding: 4px 9px; font-size: 11px; }
+    .query-meta { display: flex; align-items: center; justify-content: space-between; gap: 15px; margin: 15px 0 9px; color: var(--muted); font-size: 12px; }
+    .table-wrap { max-height: 540px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; }
+    table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 12px; }
+    th { position: sticky; top: 0; z-index: 1; padding: 10px 11px; color: #586f81; background: #f6f8fa; text-align: left; font-weight: 700; white-space: nowrap; }
+    td { max-width: 260px; padding: 9px 11px; border-top: 1px solid #edf1f4; color: #354d60; vertical-align: middle; }
+    tr:hover td { background: #f7fbfb; }
+    td.truncate { overflow: hidden; max-width: 220px; text-overflow: ellipsis; white-space: nowrap; }
+    td.numeric { font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .pagination { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+    .pagination select { width: 82px; min-height: 32px; padding: 4px 7px; border: 1px solid #d5dfe7; border-radius: 6px; background: #fff; }
+    .spatial-layout { display: grid; grid-template-columns: minmax(0, 1fr) 230px; gap: 16px; }
+    .spatial-layout aside {
+      display: flex; min-width: 0; height: min(48vh, 480px); min-height: 293px;
+      align-self: start; flex-direction: column; justify-content: space-between; gap: 16px;
+    }
+    .map-frame { position: relative; overflow: hidden; border: 1px solid #d9e3e9; border-radius: 9px; background: #e8eef1; }
+    #chart { display: block; width: 100%; }
+    #map { height: min(72vh, 720px); min-height: 440px; background: #e8eef1; }
+    #chart { height: 320px; }
+    .map-status { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; padding: 7px 10px; border: 1px solid #dce5eb; border-radius: 7px; color: #526a7c; background: #f7f9fb; font-size: 12px; }
+    .map-side-actions { display: grid; gap: 16px; }
+    .map-side-actions .btn { width: 100%; }
+    .spatial-layout .map-status { display: flex; width: 100%; margin: 0; box-sizing: border-box; }
+    .map-status::before { width: 8px; height: 8px; flex: 0 0 8px; border-radius: 50%; background: #8798a5; content: ""; }
+    .map-status.loading { border-color: #b7d5e5; color: #1b6685; background: #eff8fc; }
+    .map-status.loading::before { border: 2px solid #b9dbe9; border-top-color: #1a86ae; background: transparent; animation: map-spin .8s linear infinite; }
+    .map-status.success { border-color: #cce5db; color: #287459; background: #f1faf6; }
+    .map-status.success::before { background: #32a477; }
+    .map-status.error { border-color: #edccce; color: #9a4148; background: #fff6f6; }
+    .map-status.error::before { background: #bd555d; }
+    @keyframes map-spin { to { transform: rotate(360deg); } }
+    .map-points-webgl { position: absolute; z-index: 1; display: none; pointer-events: none; }
+    .leaflet-popup-pane { z-index: 1000 !important; }
+    .visitor-filters { align-items: flex-end; }
+    .visitor-filters > input { flex: 1 1 130px; min-width: 120px; }
+    .visitor-time { flex: 1 1 210px; min-width: 190px; }
+    .visitor-time > label { display: block; margin: 0 0 5px; color: #536b7d; font-size: 11px; font-weight: 650; }
+    .map-legend { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 10px; color: var(--muted); font-size: 11px; }
+    .legend-dot { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 50%; background: #d92f3a; }
+    .heat-ramp { display: inline-block; width: 68px; height: 8px; margin-right: 5px; border-radius: 5px; vertical-align: middle; background: linear-gradient(90deg,#2146a8 0%,#168de2 18%,#22c99a 36%,#f3e52b 54%,#ff941e 72%,#d7191c 100%); }
+    .map-side-stat { padding: 14px; border: 1px solid var(--line); border-radius: 9px; }
+    .map-side-stat + .map-side-stat { margin-top: 10px; }
+    .map-side-stat span { display: block; color: var(--muted); font-size: 11px; }
+    .map-side-stat strong { display: block; margin-top: 5px; font-size: 18px; font-variant-numeric: tabular-nums; }
+    .map-side-stat .subtle { margin-top: 4px; font-size: 11px; font-weight: 400; }
+    #map-range { overflow-wrap: anywhere; word-break: break-word; font-size: 13px; line-height: 1.6; }
+    .leaflet-container { color: var(--ink); font: inherit; }
+    .leaflet-popup-content-wrapper { border-radius: 9px; }
+    .map-popup { min-width: 210px; font-size: 12px; }
+    .map-popup strong { display: block; margin-bottom: 5px; color: var(--ink); }
+    .map-popup span { display: block; color: #5c7182; line-height: 1.65; }
+    .map-popup button { margin-top: 8px; padding: 5px 8px; border: 1px solid #d7e1e8; border-radius: 6px; color: #385268; background: #fff; cursor: pointer; }
+    .chart-wrap { position: relative; }
+    .chart-tooltip { position: absolute; z-index: 3; display: none; padding: 6px 9px; border-radius: 6px; color: #fff; background: #18374d; font-size: 11px; pointer-events: none; }
+    .chart-summary { display: flex; flex-wrap: wrap; gap: 24px; margin-top: 10px; color: var(--muted); font-size: 12px; }
+    .chart-summary strong { margin-left: 4px; color: var(--ink); }
+    .admin-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); align-items: stretch; gap: 16px; }
+    .admin-grid > .panel { min-width: 0; }
+    .task-list { display: grid; gap: 10px; }
+    .task { padding: 13px; border: 1px solid var(--line); border-radius: 8px; }
+    .task-top { display: flex; justify-content: space-between; gap: 12px; }
+    .task-title { overflow-wrap: anywhere; font-weight: 650; }
+    .task-details { margin: 6px 0 10px; color: var(--muted); font-size: 11px; }
+    .task-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+    .status-message { position: fixed; right: 20px; bottom: 20px; z-index: 30; max-width: min(440px, calc(100vw - 32px)); padding: 11px 15px; border: 1px solid #d8e2e8; border-radius: 9px; color: var(--ink); background: #fff; box-shadow: 0 10px 32px #142c4026; opacity: 0; transform: translateY(8px); pointer-events: none; transition: opacity .16s, transform .16s; }
+    .status-message.show { opacity: 1; transform: none; }
+    .status-message.error { border-color: #e8c5c6; color: #8e3f45; background: #fffafa; }
+    .empty { padding: 38px 16px; color: var(--muted); text-align: center; }
+    .empty strong { display: block; margin-bottom: 4px; color: #536a7c; }
+    .loading { color: var(--muted); }
+    .hidden { display: none !important; }
+    .login-needed { padding: 18px; border: 1px dashed #cbd8e0; border-radius: 9px; color: var(--muted); background: #fafcfd; }
+    .subtle { color: var(--muted); font-size: 11px; }
+    .record-form { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 11px; }
+    .record-form .wide { grid-column: 1 / -1; }
+    .record-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 12px; }
+    .service-info { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 12px; margin-top: 14px; }
+    .service-info > div { padding: 12px; border: 1px solid var(--line); border-radius: 8px; }
+    .service-info span { display: block; color: var(--muted); font-size: 11px; }
+    .service-info strong { display: block; margin-top: 4px; }
+    @media (max-width: 1100px) {
+      .sidebar { width: 210px; }
+      .main { margin-left: 210px; }
+      .content { padding-right: 20px; padding-left: 20px; }
+      .topbar { padding-right: 20px; padding-left: 20px; }
+      .metrics { grid-template-columns: repeat(2, minmax(0,1fr)); }
+      .filters { grid-template-columns: repeat(2, minmax(130px,1fr)); }
+    }
+    @media (max-width: 760px) {
+      .sidebar { position: sticky; inset: 0 0 auto; width: auto; height: auto; padding: 9px 10px; }
+      .brand { padding: 0 6px 8px; }
+      .brand-mark { width: 32px; height: 32px; }
+      .nav-label, .side-note { display: none; }
+      .nav { display: flex; overflow-x: auto; gap: 4px; }
+      .nav button { flex: 0 0 auto; width: auto; padding: 8px 10px; font-size: 11px; }
+      .nav-icon { width: auto; }
+      .main { margin-left: 0; }
+      .topbar { position: static; flex-wrap: wrap; gap: 9px; padding: 12px 15px; }
+      .top-title { min-width: 0; }
+      .top-actions { flex-wrap: wrap; margin-left: 0; }
+      .content { padding: 20px 14px 40px; }
+      .overview-grid, .spatial-layout, .admin-grid { grid-template-columns: 1fr; }
+      #map { height: 58vh; min-height: 360px; }
+      .spatial-layout aside { height: min(38.67vh, 400px); min-height: 240px; }
+      .map-status { flex: 1 1 100%; margin-left: 0; }
+      .page-heading { align-items: flex-start; flex-direction: column; }
+      .record-form { grid-template-columns: repeat(2,minmax(0,1fr)); }
+      .service-info { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 480px) {
+      .metrics { gap: 8px; }
+      .metric { min-height: 118px; padding: 13px; }
+      .metric-value { font-size: 23px; }
+      .filters { grid-template-columns: 1fr; }
+      .visitor-filters > input, .visitor-filters > .visitor-time, .visitor-filters > button { flex-basis: 100%; min-width: 0; }
+      .top-login { flex-wrap: wrap; }
+      .top-login select { width: 95px; }
+      .top-login input[type="password"] { width: 128px; }
+      .record-form { grid-template-columns: 1fr; }
+      .record-form .wide { grid-column: auto; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar" aria-label="主导航">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">G</div>
+        <div><div class="brand-name">Gowalla 时空数据</div><div class="brand-sub">分布式签到管理平台</div></div>
+      </div>
+      <div class="nav-label">工作台</div>
+      <nav class="nav">
+        <button data-view="overview" aria-current="page"><span class="nav-icon">⌂</span>数据总览</button>
+        <button data-view="query"><span class="nav-icon">⌕</span>数据查询</button>
+        <button data-view="spatial"><span class="nav-icon">◎</span>空间分布</button>
+        <button data-view="analytics"><span class="nav-icon">▥</span>统计分析</button>
+      </nav>
+      <div class="nav-label" data-admin-nav>数据运维</div>
+      <nav class="nav">
+        <button data-view="manage" data-admin-nav><span class="nav-icon">⇧</span>导入与维护</button>
+        <button data-view="system" data-admin-nav><span class="nav-icon">▦</span>节点与系统</button>
+      </nav>
+      <div class="side-note">数据来自当前 Gowalla 服务<br>图表仅呈现接口已核验的数据</div>
+    </aside>
+    <div class="main">
+      <header class="topbar">
+        <div class="top-title"><strong id="page-title">数据总览</strong><span class="breadcrumb">Gowalla / <span id="crumb">概况</span></span></div>
+        <div class="top-actions">
+          <div class="service-state" role="status"><i class="state-dot" id="health-dot"></i><span id="health-text">正在检查服务</span></div>
+          <button class="btn secondary small" id="refresh" type="button" title="刷新当前页面数据">↻ 刷新</button>
+          <details class="api-settings" id="api-settings"><summary>API 设置</summary><div class="api-settings-popover"><label for="base">API 根地址（留空使用当前服务）</label><input id="base" type="url" placeholder="http://127.0.0.1:8000"><button class="btn secondary small" id="apply-base" type="button" style="margin-top:8px">应用并检查</button></div></details>
+          <div class="top-login" id="login-form">
+            <select id="username" aria-label="登录角色"><option value="viewer">viewer</option><option value="admin">admin</option></select>
+            <input id="password" type="password" autocomplete="current-password" placeholder="登录密码" aria-label="登录密码">
+            <button class="btn small" id="login" type="button">登录</button>
+          </div>
+          <div class="top-user" id="user-session"><span class="avatar" id="avatar">访</span><span id="role"></span><button class="btn ghost small" id="logout" type="button">退出</button></div>
+        </div>
+      </header>
+      <main class="content">
+        <section class="view active" id="view-overview" aria-labelledby="heading-overview">
+          <div class="page-heading"><div><div class="eyebrow">Data workspace</div><h1 id="heading-overview">数据总览</h1><p>查看当前数据库记录规模、节点元数据与服务连通状态。</p></div><span class="subtle" id="updated-at">等待服务检查</span></div>
+          <div class="metrics">
+            <article class="metric"><div class="metric-top"><span>签到记录总量</span><span class="metric-icon">▤</span></div><div class="metric-value" id="metric-total">—</div><div class="metric-note">数据库实时统计</div></article>
+            <article class="metric"><div class="metric-top"><span>有效记录</span><span class="metric-icon">✓</span></div><div class="metric-value" id="metric-active">—</div><div class="metric-note">未逻辑删除的签到记录</div></article>
+            <article class="metric"><div class="metric-top"><span>工作节点</span><span class="metric-icon">⌘</span></div><div class="metric-value" id="metric-nodes">—</div><div class="metric-note">来自 Citus 节点目录</div></article>
+            <article class="metric"><div class="metric-top"><span>数据分片</span><span class="metric-icon">▦</span></div><div class="metric-value" id="metric-shards">—</div><div class="metric-note">checkins 表注册分片数</div></article>
+          </div>
+          <div class="overview-grid">
+            <article class="panel">
+              <div class="panel-head"><div><h2>分布式节点</h2><p>节点信息来自数据库元数据；注册状态不等同于实时健康。</p></div><button class="btn secondary small" data-go="system">查看详情</button></div>
+              <div class="node-list" id="overview-nodes"><div class="empty"><strong>尚未读取节点信息</strong>管理员登录后可查询数据库状态。</div></div>
+            </article>
+            <article class="panel">
+              <div class="panel-head"><div><h2>数据口径</h2><p>只展示当前 API 实际提供并成功读取的指标。</p></div></div>
+              <div class="callout"><strong>全库用户数、地点数和全局时间趋势</strong>目前没有对应的聚合接口，因此不显示估算值。空间地图按当前视野与时间筛选展示真实签到样本，并标注数据库精确匹配总数。</div>
+              <div class="quick-actions"><button class="btn" data-go="query">开始查询</button><button class="btn secondary" data-go="analytics">查看用户统计</button></div>
+              <div class="service-info">
+                <div><span>API 服务</span><strong id="overview-api">检查中</strong></div>
+                <div><span>数据库连接</span><strong id="overview-db">检查中</strong></div>
+                <div><span>数据清洗指标</span><strong>按导入任务查看</strong></div>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <section class="view" id="view-query" aria-labelledby="heading-query">
+          <div class="page-heading"><div><div class="eyebrow">Query explorer</div><h1 id="heading-query">数据查询</h1><p>按用户、地点、时间与空间范围组合检索；服务端游标分页，不批量下载全库。</p></div></div>
+          <article class="panel">
+            <div class="panel-head"><div><h2>筛选条件</h2><p>直接查询本系统签到 API，可组合时间、空间、用户和地点条件。时间转换为带时区的 ISO 8601；空间边界按西经、南纬、东经、北纬填写，西经界大于东经界可跨越 180° 经线。</p></div></div>
+            <div class="filters">
+              <div class="field"><label for="quser">用户 ID</label><input id="quser" inputmode="numeric" placeholder="例如 0"></div>
+              <div class="field"><label for="qlocation">地点 ID</label><input id="qlocation" inputmode="numeric" placeholder="例如 22847"></div>
+              <div class="field"><label for="start-display">开始时间（含，整点）</label><input id="start" class="time-value" type="hidden"><div class="time-picker" data-time-picker="start"></div></div>
+              <div class="field"><label for="end-display">结束时间（不含，整点）</label><input id="end" class="time-value" type="hidden"><div class="time-picker" data-time-picker="end"></div></div>
+              <div class="field"><label for="query-min-lon">西经界（最小经度）</label><input id="query-min-lon" type="number" step="any" inputmode="decimal" placeholder="例如 -98"></div>
+              <div class="field"><label for="query-min-lat">南纬界（最小纬度）</label><input id="query-min-lat" type="number" step="any" inputmode="decimal" placeholder="例如 29"></div>
+              <div class="field"><label for="query-max-lon">东经界（最大经度）</label><input id="query-max-lon" type="number" step="any" inputmode="decimal" placeholder="例如 -97"></div>
+              <div class="field"><label for="query-max-lat">北纬界（最大纬度）</label><input id="query-max-lat" type="number" step="any" inputmode="decimal" placeholder="例如 31"></div>
+              <div class="field"><label for="page-size">每页条数</label><select id="page-size"><option>100</option><option>500</option><option>1000</option><option value="2000" selected>2000</option></select></div>
+              <div class="field"><label for="deleted">显示已删除记录</label><select id="deleted" aria-describedby="deleted-help"><option value="false" selected>否</option><option value="true">是</option></select><div id="deleted-help" class="subtle">默认排除已逻辑删除的签到；查看已删除记录需要管理员权限。</div></div>
+            </div>
+            <div class="filter-actions">
+              <button class="btn" id="search" type="button">⌕ 查询</button>
+              <button class="btn secondary" id="clear" type="button">清空条件</button>
+              <button class="btn secondary" id="refresh-query" type="button">刷新结果</button>
+              <button class="btn secondary" id="visualize-query" type="button">可视化</button>
+            </div>
+            <div class="query-meta"><span id="queryinfo">设置条件后开始查询。</span><span id="query-status"></span></div>
+            <div class="table-wrap">
+              <table aria-label="签到查询结果">
+                <thead><tr><th>用户 ID</th><th>签到时间（UTC）</th><th>纬度</th><th>经度</th><th>地点 ID</th><th>内容</th><th>状态</th><th>操作</th></tr></thead>
+                <tbody id="results"><tr><td colspan="8"><div class="empty"><strong>暂无查询结果</strong>使用上方条件检索签到记录。</div></td></tr></tbody>
+              </table>
+            </div>
+            <div class="pagination"><span id="page-info" class="subtle">第 0 页</span><button class="btn secondary small" id="prev" type="button" disabled>上一页</button><button class="btn secondary small" id="next" type="button" disabled>下一页</button></div>
+          </article>
+        </section>
+
+        <section class="view" id="view-spatial" aria-labelledby="heading-spatial">
+          <div class="page-heading"><div><div class="eyebrow">Spatial view</div><h1 id="heading-spatial">空间分布</h1><p>Leaflet + OpenStreetMap 地理底图；按当前视野及数据查询条件展示限量真实签到样本。</p></div></div>
+          <article class="panel">
+            <div class="query-meta hidden" id="spatial-query-context"><span id="spatial-query-summary"></span><button class="btn secondary small" id="clear-spatial-query" type="button">清除查询筛选</button></div>
+            <div class="spatial-layout">
+              <div>
+                <div class="map-frame"><div id="map" aria-label="交互式签到空间分布地图"></div></div>
+                <div class="map-legend"><span><i class="legend-dot"></i>当前视野真实签到样本</span><span><i class="heat-ramp"></i>样本空间密度</span><span>点层使用 WebGL 绘制；拖动或缩放后自动更新</span><span id="map-tile-status">正在连接 OpenStreetMap 底图…</span></div>
+              </div>
+              <aside>
+                <div class="field"><label for="map-layer">数据图层</label><select id="map-layer"><option value="points" selected>签到点</option><option value="heat">签到密度热力图</option></select></div>
+                <span class="map-status" id="map-status" role="status" aria-live="polite" aria-busy="false">打开空间页后读取当前视野。</span>
+                <div class="map-side-stat"><span>当前视野匹配签到</span><strong id="map-count">—</strong></div>
+                <div class="map-side-actions"><button class="btn secondary" id="map-refresh" type="button">刷新当前范围</button><button class="btn secondary" id="map-fit" type="button">定位到数据范围</button></div>
+                <div class="map-side-stat"><span>当前地图范围</span><strong id="map-range" class="map-range-value">等待地图加载</strong></div>
+              </aside>
+            </div>
+          </article>
+        </section>
+
+        <section class="view" id="view-analytics" aria-labelledby="heading-analytics">
+          <div class="page-heading"><div><div class="eyebrow">Analytics</div><h1 id="heading-analytics">统计分析</h1><p>调用后端分布式聚合接口，按指定用户统计签到时间分布。</p></div></div>
+          <article class="panel">
+            <div class="panel-head"><div><h2>用户签到时间分布</h2><p>统计时间统一按 UTC 计算；不将单用户统计冒充全库趋势。</p></div></div>
+            <div class="filters">
+              <div class="field"><label for="stats-user">用户 ID</label><input id="stats-user" inputmode="numeric" placeholder="输入要分析的用户 ID"></div>
+              <div class="field"><label for="grain">统计粒度</label><select id="grain"><option value="day">日期</option><option value="hour">小时（0–23）</option><option value="weekday">星期（ISO 1–7）</option></select></div>
+              <div class="field"><label for="stats-start-display">开始时间（含，整点）</label><input id="stats-start" class="time-value" type="hidden"><div class="time-picker" data-time-picker="stats-start"></div></div>
+              <div class="field"><label for="stats-end-display">结束时间（不含，整点）</label><input id="stats-end" class="time-value" type="hidden"><div class="time-picker" data-time-picker="stats-end"></div></div>
+            </div>
+            <div class="filter-actions"><button class="btn" id="stats" type="button">生成统计</button></div>
+            <div class="query-meta"><span id="statsinfo">输入用户 ID 后生成分布。</span></div>
+            <div class="chart-wrap"><canvas id="chart" aria-label="用户签到时间统计柱状图"></canvas><div class="chart-tooltip" id="chart-tooltip"></div></div>
+            <div class="chart-summary"><span>统计记录数<strong id="stats-total">—</strong></span><span>最高频时段<strong id="stats-peak">—</strong></span><span>统计时区<strong id="stats-zone">UTC</strong></span></div>
+            <div class="callout" style="margin-top:15px">当前后端支持指定用户按日、小时或星期聚合；不提供全库趋势、全库 Top 用户或全库 Top 地点统计。</div>
+          </article>
+          <article class="panel">
+            <div class="panel-head"><div><h2>地点访客</h2><p>按地点查询去重用户及其签到次数，使用服务端分页。</p></div></div>
+            <div class="filter-actions visitor-filters" style="margin-top:0"><input id="visitor-location" inputmode="numeric" placeholder="地点 ID" aria-label="地点 ID"><div class="visitor-time"><label for="visitor-start-display">开始时间</label><input id="visitor-start" class="time-value" type="hidden"><div class="time-picker" data-time-picker="visitor-start"></div></div><div class="visitor-time"><label for="visitor-end-display">结束时间</label><input id="visitor-end" class="time-value" type="hidden"><div class="time-picker" data-time-picker="visitor-end"></div></div><button class="btn secondary" id="users" type="button">查询访客</button></div>
+            <div id="visitors" class="table-wrap hidden" style="margin-top:12px"><table><thead><tr><th>用户 ID</th><th>签到次数</th></tr></thead><tbody id="visitor-rows"></tbody></table></div>
+            <div id="visitor-info" class="subtle" style="margin-top:10px"></div>
+          </article>
+        </section>
+
+        <section class="view" id="view-manage" aria-labelledby="heading-manage">
+          <div class="page-heading"><div><div class="eyebrow">Data operations</div><h1 id="heading-manage">导入与维护</h1><p>管理文件清洗任务与签到记录。操作权限由后端角色控制。</p></div></div>
+          <div class="admin-grid">
+            <article class="panel">
+              <div class="panel-head"><div><h2>文件导入与清洗</h2><p>支持原始 TXT 和标准表头 TSV；上传后先清洗，再由管理员确认入库。</p></div><button class="btn secondary small" id="tasks" type="button">刷新任务</button></div>
+              <div class="filter-actions" style="margin-top:0"><input id="file" type="file" accept=".txt,.tsv" aria-label="选择 TXT 或 TSV 文件"><label class="checkbox"><input id="zero" type="checkbox">剔除零零坐标</label><button class="btn" id="upload" type="button">上传并清洗</button></div>
+              <div class="task-list" id="tasklist" style="margin-top:14px"><div class="empty"><strong>登录管理员后查看任务</strong>任务数量和清洗统计来自导入任务接口。</div></div>
+            </article>
+            <article class="panel">
+              <div class="panel-head"><div><h2>手动新增签到</h2><p>输入真实签到字段；用户编号与地点编号按字符串提交，避免精度损失。</p></div></div>
+              <div class="record-form">
+                <div class="field"><label for="uid">用户 ID</label><input id="uid" inputmode="numeric"></div>
+                <div class="field"><label for="stamp">签到时间（带时区）</label><input id="stamp" placeholder="2010-10-19T23:55:27Z"></div>
+                <div class="field"><label for="lid">地点 ID</label><input id="lid" inputmode="numeric"></div>
+                <div class="field"><label for="lat">纬度</label><input id="lat" inputmode="decimal"></div>
+                <div class="field"><label for="lon">经度</label><input id="lon" inputmode="decimal"></div>
+                <div class="field wide"><label for="content">内容（可选）</label><textarea id="content" maxlength="2000"></textarea></div>
+              </div>
+              <div class="record-actions"><button class="btn" id="create" type="button">新增签到</button></div>
+            </article>
+          </div>
+          <article class="panel" style="margin-top:16px">
+            <div class="panel-head"><div><h2>维护所选记录</h2><p id="selected">先到数据查询结果中选择记录；用户 ID 不可修改。</p></div></div>
+            <div class="record-form">
+              <div class="field"><label for="etime">签到时间</label><input id="etime"></div>
+              <div class="field"><label for="elat">纬度</label><input id="elat" inputmode="decimal"></div>
+              <div class="field"><label for="elon">经度</label><input id="elon" inputmode="decimal"></div>
+              <div class="field"><label for="elid">地点 ID</label><input id="elid" inputmode="numeric"></div>
+              <div class="field wide"><label for="econtent">内容</label><textarea id="econtent" maxlength="2000"></textarea></div>
+            </div>
+            <div class="record-actions"><button class="btn" id="save" type="button" disabled>保存修改</button><button class="btn danger-outline" id="delete" type="button" disabled>逻辑删除</button><button class="btn secondary" id="restore" type="button" disabled>恢复</button><button class="btn danger" id="purge" type="button" disabled>永久删除</button></div>
+          </article>
+        </section>
+
+        <section class="view" id="view-system" aria-labelledby="heading-system">
+          <div class="page-heading"><div><div class="eyebrow">System status</div><h1 id="heading-system">节点与系统</h1><p>实时数据库状态由管理员接口读取；接口不可用时明确报错，不显示缓存或伪状态。</p></div><button class="btn secondary" id="status" type="button">刷新状态</button></div>
+          <article class="panel">          <div class="panel-head"><div><h2>工作节点与分片</h2><p id="status-note">请管理员登录后读取节点元数据及数据库总量。</p></div></div><div class="node-list" id="system-nodes"><div class="login-needed">管理员登录后可读取数据库节点状态。</div></div><div class="service-info"><div><span>签到记录总量</span><strong id="system-total">—</strong></div><div><span>有效签到记录</span><strong id="system-active">—</strong></div><div><span>checkins 分片</span><strong id="system-shards">—</strong></div></div><div class="callout" style="margin-top:14px">节点行数按 Citus 实际分片放置在各工作节点分别统计，节点行数总和与分布式表总量核对。</div></article>
+          <article class="panel"><div class="panel-head"><div><h2>服务连通性</h2><p>健康接口实际检查 API 进程与协调节点数据库连接。</p></div></div><div id="system-health" class="login-needed">正在检查服务状态。</div></article>
+        </section>
+      </main>
+    </div>
+  </div>
+  <div id="notice" class="status-message" role="status" aria-live="polite"></div>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+  <script>
+    'use strict';
+    const $ = id => document.getElementById(id);
+    const number = value => new Intl.NumberFormat('zh-CN').format(Number(value || 0));
+    function initTimePickers() {
+      for (const wrapper of document.querySelectorAll('[data-time-picker]')) {
+        const id = wrapper.dataset.timePicker;
+        const dateId = `${id}-date`;
+        const hourId = `${id}-hour`;
+        const display = document.createElement('input');
+        display.id = `${id}-display`;
+        display.className = 'time-display';
+        display.type = 'text';
+        display.readOnly = true;
+        display.placeholder = 'YYYY-MM-DD HH:00';
+        display.setAttribute('aria-label', `${id} 时间，格式 YYYY-MM-DD HH:00`);
+        const date = document.createElement('input');
+        date.id = dateId;
+        date.type = 'date';
+        date.setAttribute('aria-label', `${id} 日期`);
+        const calendar = document.createElement('button');
+        calendar.className = 'time-calendar';
+        calendar.type = 'button';
+        calendar.setAttribute('aria-label', '选择日期和小时');
+        calendar.setAttribute('aria-expanded', 'false');
+        calendar.textContent = '▦';
+        const popover = document.createElement('div');
+        popover.className = 'time-popover';
+        popover.hidden = true;
+        const dateLabel = element('label', '日期');
+        dateLabel.htmlFor = dateId;
+        const hourLabel = element('label', '小时');
+        hourLabel.htmlFor = hourId;
+        const hour = document.createElement('select');
+        hour.id = hourId;
+        hour.className = 'time-hour';
+        hour.disabled = true;
+        hour.setAttribute('aria-label', `${id} 小时`);
+        hour.append(new Option('HH:00', ''));
+        for (let value = 0; value < 24; value++) {
+          const label = String(value).padStart(2, '0');
+          hour.append(new Option(`${label}:00`, label));
+        }
+        const clear = document.createElement('button');
+        clear.className = 'btn secondary small time-clear';
+        clear.type = 'button';
+        clear.setAttribute('aria-label', '清空所选时间');
+        clear.textContent = '清空时间';
+        const apply = element('button', '完成', 'btn small time-apply');
+        apply.type = 'button';
+        const actions = document.createElement('div');
+        actions.className = 'time-popover-actions';
+        actions.append(clear, apply);
+        popover.append(dateLabel, hourLabel, date, hour, actions);
+        wrapper.replaceChildren(display, calendar, popover);
+        const hidden = $(id);
+        const sync = () => {
+          const value = date.value && hour.value ? `${date.value}T${hour.value}:00` : '';
+          hidden.value = value;
+          display.value = value ? `${date.value} ${hour.value}:00` : '';
+          hidden.dispatchEvent(new Event('change', { bubbles: true }));
+        };
+        date.addEventListener('change', () => {
+          hour.disabled = !date.value;
+          if (date.value && !hour.value) hour.value = '00';
+          sync();
+        });
+        hour.addEventListener('change', sync);
+        calendar.addEventListener('click', () => {
+          popover.hidden = !popover.hidden;
+          calendar.setAttribute('aria-expanded', String(!popover.hidden));
+          if (!popover.hidden) date.focus();
+        });
+        apply.addEventListener('click', () => {
+          sync();
+          popover.hidden = true;
+          calendar.setAttribute('aria-expanded', 'false');
+        });
+        clear.addEventListener('click', () => {
+          date.value = '';
+          hour.value = '';
+          hour.disabled = true;
+          sync();
+          popover.hidden = true;
+          calendar.setAttribute('aria-expanded', 'false');
+        });
+        document.addEventListener('pointerdown', event => {
+          if (!wrapper.contains(event.target)) {
+            popover.hidden = true;
+            calendar.setAttribute('aria-expanded', 'false');
+          }
+        });
+        wrapper.addEventListener('keydown', event => {
+          if (event.key === 'Escape') {
+            popover.hidden = true;
+            calendar.setAttribute('aria-expanded', 'false');
+            calendar.focus();
+          }
+        });
+      }
+    }
+    function clearTimeValue(id) {
+      const wrapper = document.querySelector(`[data-time-picker="${id}"]`);
+      if (wrapper) wrapper.querySelector('.time-clear').click();
+    }
+    const state = {
+      token: '', role: '', view: 'overview', cursor: null, hasMore: false, cursors: [null],
+      pageIndex: 0, lastQuery: '', rows: [], selected: null, db: null, map: null,
+      mapHeat: null, mapData: null, mapFitted: false, mapPointCanvas: null, mapScreenPoints: [], mapGL: null,
+      mapPointsCenter: null, mapPointsOffset: { x: 0, y: 0 }, mapZooming: false,
+      mapRequest: 0, mapTimer: null, mapController: null, mapLoading: false, mapTilesLoaded: false, mapTileErrors: 0,
+      spatialQuery: null, spatialFocusBounds: null, stats: [],
+      visitorsCursor: -1, visitorMore: false
+    };
+    let noticeTimer;
+
+    function apiBase() { return $('base').value.trim().replace(/\/$/, ''); }
+    function notice(message, error = false) {
+      const box = $('notice');
+      box.textContent = message;
+      box.classList.toggle('error', error);
+      box.classList.add('show');
+      clearTimeout(noticeTimer);
+      noticeTimer = setTimeout(() => box.classList.remove('show'), 4200);
+    }
+    function escapeHTML(value) { return String(value ?? ''); }
+    function element(tag, text, className) {
+      const node = document.createElement(tag);
+      node.textContent = escapeHTML(text);
+      if (className) node.className = className;
+      return node;
+    }
+    function requestBase(path, options) {
+      if ((options.method || 'GET').toUpperCase() !== 'GET') return apiBase();
+      const route = path.split('?')[0];
+      const isQuery = route === '/api/checkins' || route === '/api/checkins/spatial'
+        || /^\/api\/locations\/[^/]+\/users$/.test(route)
+        || /^\/api\/users\/[^/]+\/time-distribution$/.test(route);
+      if (!isQuery) return apiBase();
+      const gateway = new URL(apiBase() || window.location.origin);
+      gateway.port = '8080';
+      return gateway.origin;
+    }
+
+    async function api(path, options = {}) {
+      const headers = { ...(options.headers || {}) };
+      if (state.token) headers.Authorization = `Bearer ${state.token}`;
+      if (options.body && !(options.body instanceof FormData)) headers['Content-Type'] = 'application/json';
+      let response;
+      try {
+        response = await fetch(requestBase(path, options) + path, { ...options, headers });
+      } catch (error) {
+        if (error.name === 'AbortError') throw error;
+        throw new Error(`无法连接 Gowalla 服务：${error.message}`);
+      }
+      const type = response.headers.get('content-type') || '';
+      const data = type.includes('application/json') ? await response.json() : null;
+      if (!response.ok) {
+        const detail = data && (data.detail || data.message);
+        throw new Error(typeof detail === 'string' ? detail : `请求失败（HTTP ${response.status}）`);
+      }
+      return data;
+    }
+    function showView(name) {
+      const target = $(`view-${name}`);
+      if (!target) return;
+      state.view = name;
+      document.querySelectorAll('.view').forEach(section => section.classList.toggle('active', section === target));
+      document.querySelectorAll('.nav button[data-view]').forEach(button => {
+        if (button.dataset.view === name) button.setAttribute('aria-current', 'page');
+        else button.removeAttribute('aria-current');
+      });
+      const titles = { overview: ['数据总览', '概况'], query: ['数据查询', '查询'], spatial: ['空间分布', '空间'], analytics: ['统计分析', '分析'], manage: ['导入与维护', '运维'], system: ['节点与系统', '系统'] };
+      $('page-title').textContent = titles[name][0];
+      $('crumb').textContent = titles[name][1];
+      if (name === 'manage' && state.role === 'admin') tasks().catch(error => notice(error.message, true));
+      if (name === 'system' && state.role === 'admin') loadDatabaseStatus().catch(error => notice(error.message, true));
+      if (name === 'spatial') requestAnimationFrame(() => {
+        try {
+          ensureMap();
+          state.map.invalidateSize({ pan: false });
+          if (state.spatialFocusBounds) {
+            const { west, south, east, north } = state.spatialFocusBounds;
+            const unwrappedEast = east < west ? east + 360 : east;
+            state.map.fitBounds([[south, west], [north, unwrappedEast]], { padding: [24, 24], maxZoom: 8 });
+            state.mapFitted = true;
+            state.spatialFocusBounds = null;
+          }
+          scheduleSpatialLoad();
+        } catch (error) { setMapError(error); }
+      });
+    }
+    function updateRoleUI() {
+      const loggedIn = Boolean(state.token);
+      $('login-form').classList.toggle('hidden', loggedIn);
+      $('user-session').style.display = loggedIn ? 'flex' : 'none';
+      $('role').textContent = state.role;
+      $('avatar').textContent = state.role === 'admin' ? '管' : '读';
+      $('deleted').disabled = state.role !== 'admin';
+      $('deleted').querySelector('option[value="true"]').disabled = state.role !== 'admin';
+      if (state.role !== 'admin') $('deleted').value = 'false';
+      document.querySelectorAll('[data-admin-nav]').forEach(item => item.classList.toggle('hidden', state.role !== 'admin'));
+      document.querySelectorAll('[data-go="system"]').forEach(item => item.classList.toggle('hidden', state.role !== 'admin'));
+      if (!loggedIn && ['manage', 'system'].includes(state.view)) showView('overview');
+    }
+    function bind(id, callback) {
+      $(id).addEventListener('click', async () => {
+        try { await callback(); }
+        catch (error) { notice(error.message || String(error), true); }
+      });
+    }
+    function setBusy(button, busy, label) {
+      button.disabled = busy;
+      if (busy) {
+        button.dataset.label = button.textContent;
+        button.textContent = label;
+      } else if (button.dataset.label) {
+        button.textContent = button.dataset.label;
+        delete button.dataset.label;
+      }
+    }
+    async function checkHealth() {
+      try {
+        const data = await api('/api/health');
+        $('health-dot').className = 'state-dot ok';
+        $('health-text').textContent = '服务正常';
+        $('overview-api').textContent = '在线';
+        $('overview-db').textContent = data.database || '数据库可连接';
+        $('system-health').textContent = `API 正常 · ${data.database || '数据库连接正常'}`;
+        $('updated-at').textContent = `状态更新于 ${new Date().toLocaleTimeString('zh-CN')}`;
+        return data;
+      } catch (error) {
+        $('health-dot').className = 'state-dot bad';
+        $('health-text').textContent = '服务不可用';
+        $('overview-api').textContent = '不可用';
+        $('overview-db').textContent = '连接失败';
+        $('system-health').textContent = error.message;
+        $('updated-at').textContent = '服务状态读取失败';
+        return null;
+      }
+    }
+    function renderNodeList(container, nodes) {
+      container.replaceChildren();
+      if (!nodes.length) {
+        container.append(element('div', '接口未返回工作节点。', 'empty'));
+        return;
+      }
+      for (const node of nodes) {
+        const row = document.createElement('div');
+        row.className = 'node-row';
+        const name = document.createElement('div');
+        name.append(element('div', node.nodename || '未命名节点', 'node-name'));
+        name.append(element('div', `角色 ${node.noderole || '—'} · 端口 ${node.nodeport ?? '—'}`, 'node-meta'));
+        const badge = element('span', node.isactive ? '已注册（active）' : '未激活（元数据）', `badge ${node.isactive ? 'good' : 'off'}`);
+        const rowCount = node.checkins_rows;
+        const detailText = node.checkins_row_count_status === 'failed'
+          ? `行数查询失败${node.checkins_row_count_error ? `：${node.checkins_row_count_error}` : ''}`
+          : node.checkins_row_count_status === 'ok'
+            ? `${number(rowCount)} 行 · ${number(node.checkins_active_rows)} 有效 · ${number(node.checkins_shards)} 个分片`
+            : '尚无签到分片';
+        const detail = element('span', detailText, 'node-meta');
+        row.append(name, badge, detail);
+        container.append(row);
+      }
+    }
+    async function loadDatabaseStatus() {
+      if (state.role !== 'admin') {
+        $('status-note').textContent = '该状态接口仅管理员可用。';
+        return;
+      }
+      $('status-note').textContent = '正在读取数据库状态…';
+      $('metric-total').textContent = $('metric-active').textContent = $('metric-nodes').textContent = $('metric-shards').textContent = '—';
+      $('system-total').textContent = $('system-active').textContent = $('system-shards').textContent = '—';
+      $('overview-nodes').replaceChildren(element('div', '正在读取节点状态…', 'empty'));
+      $('system-nodes').replaceChildren(element('div', '正在读取节点状态…', 'empty'));
+      let data;
+      try {
+        data = await api('/api/admin/database-status');
+      } catch (error) {
+        $('status-note').textContent = `状态读取失败：${error.message}`;
+        $('overview-nodes').replaceChildren(element('div', '节点状态暂不可用。', 'empty'));
+        $('system-nodes').replaceChildren(element('div', '节点状态暂不可用。', 'empty'));
+        throw error;
+      }
+      state.db = data;
+      const stored = Number(data.checkins?.stored);
+      const active = Number(data.checkins?.active);
+      const shards = Array.isArray(data.shards) ? data.shards.length : null;
+      $('metric-total').textContent = Number.isFinite(stored) ? number(stored) : '—';
+      $('metric-active').textContent = Number.isFinite(active) ? number(active) : '—';
+      $('metric-nodes').textContent = number((data.nodes || []).length);
+      $('metric-shards').textContent = shards === null ? '—' : number(shards);
+      $('system-total').textContent = Number.isFinite(stored) ? number(stored) : '—';
+      $('system-active').textContent = Number.isFinite(active) ? number(active) : '—';
+      $('system-shards').textContent = shards === null ? '—' : number(shards);
+      renderNodeList($('overview-nodes'), data.nodes || []);
+      renderNodeList($('system-nodes'), data.nodes || []);
+      $('status-note').textContent = data.node_rows_consistent
+        ? `节点与全库行数核对一致 · ${new Date().toLocaleTimeString('zh-CN')}`
+        : '节点行数与全库总量不一致，或存在 placement 查询失败；请检查各节点状态。';
+      return data;
+    }
+    function queryParams() {
+      const params = new URLSearchParams({ limit: $('page-size').value });
+      for (const [id, key] of [['quser', 'user_id'], ['qlocation', 'location_id']]) {
+        const value = $(id).value.trim();
+        if (value) params.set(key, value);
+      }
+      const coordinateIds = ['query-min-lon', 'query-min-lat', 'query-max-lon', 'query-max-lat'];
+      const coordinates = coordinateIds.map(id => $(id).value.trim());
+      if (coordinates.some(Boolean)) {
+        if (coordinates.some(value => !value)) throw new Error('空间查询请完整填写西、南、东、北四个边界。');
+        const [west, south, east, north] = coordinates.map(Number);
+        if (!coordinates.every(value => Number.isFinite(Number(value)))) throw new Error('空间边界必须是有效数字。');
+        if (west < -180 || west > 180 || east < -180 || east > 180) throw new Error('经度边界必须在 -180 到 180 之间。');
+        if (south < -90 || south > 90 || north < -90 || north > 90 || south > north) throw new Error('纬度边界必须在 -90 到 90 之间，且南纬界不能大于北纬界。');
+        params.set('bbox', coordinates.join(','));
+      }
+      addTimeRangeParams(params, 'start', 'end');
+      if ($('deleted').value === 'true' && state.role === 'admin') params.set('include_deleted', 'true');
+      return params;
+    }
+    function resetPaging() { state.cursors = [null]; state.pageIndex = 0; state.hasMore = false; }
+    function renderEmptyRows(title, description) {
+      const body = $('results');
+      body.replaceChildren();
+      const row = document.createElement('tr');
+      const cell = document.createElement('td');
+      cell.colSpan = 8;
+      const empty = document.createElement('div');
+      empty.className = 'empty';
+      empty.append(element('strong', title), document.createTextNode(description));
+      cell.append(empty);
+      row.append(cell);
+      body.append(row);
+    }
+    function renderRows(rows) {
+      const body = $('results');
+      body.replaceChildren();
+      if (!rows.length) {
+        renderEmptyRows('没有匹配记录', '调整筛选条件后重试。');
+        return;
+      }
+      for (const row of rows) {
+        const tr = document.createElement('tr');
+        const values = [
+          ['user_id', 'numeric'], ['checkin_time_utc', 'numeric'], ['latitude', 'numeric'],
+          ['longitude', 'numeric'], ['location_id', 'numeric'], ['content', 'truncate']
+        ];
+        for (const [key, cls] of values) {
+          let value = row[key];
+          if (key === 'latitude' || key === 'longitude') {
+            const parsed = Number(value);
+            value = Number.isFinite(parsed) ? parsed.toFixed(6) : value;
+          }
+          const cell = element('td', value ?? '—', cls);
+          if (key === 'content' && row[key]) cell.title = String(row[key]);
+          tr.append(cell);
+        }
+        tr.append(element('td', row.deleted_at ? '已删除' : '有效'));
+        const actionCell = document.createElement('td');
+        const choose = element('button', '选中', 'btn secondary small');
+        choose.type = 'button';
+        choose.addEventListener('click', () => selectRecord(row));
+        actionCell.append(choose);
+        tr.append(actionCell);
+        body.append(tr);
+      }
+    }
+    async function search({ next = false, previous = false, refresh = false } = {}) {
+      if (!next && !previous && !refresh) {
+        resetPaging();
+        state.lastQuery = queryParams().toString();
+      }
+      if (previous) state.pageIndex = Math.max(0, state.pageIndex - 1);
+      if (next) {
+        if (!state.hasMore) return;
+        state.cursors[state.pageIndex + 1] = state.cursor;
+        state.pageIndex++;
+      }
+      const cursor = state.cursors[state.pageIndex];
+      const params = new URLSearchParams(state.lastQuery);
+      if (cursor) params.set('cursor', cursor);
+      const button = $('search');
+      setBusy(button, true, '查询中…');
+      $('query-status').textContent = '正在从服务端读取当前页…';
+      $('prev').disabled = $('next').disabled = true;
+      $('results').innerHTML = '<tr><td colspan="8"><div class="empty loading">正在查询…</div></td></tr>';
+      try {
+        const data = await api(`/api/checkins?${params}`);
+        state.rows = Array.isArray(data.items) ? data.items : [];
+        state.cursor = data.next_cursor || null;
+        state.hasMore = Boolean(data.has_more && state.cursor);
+        $('queryinfo').textContent = `本页 ${number(state.rows.length)} 条${state.hasMore ? ' · 还有后续结果' : ''} · 可点“可视化”查看地图抽样`;
+        $('query-status').textContent = '';
+        $('page-info').textContent = `第 ${state.pageIndex + 1} 页 · ${$('page-size').value} 条/页`;
+        $('prev').disabled = state.pageIndex === 0;
+        $('next').disabled = !state.hasMore;
+        renderRows(state.rows);
+      } catch (error) {
+        state.rows = [];
+        state.cursor = null;
+        state.hasMore = false;
+        $('query-status').textContent = '';
+        renderEmptyRows('查询失败', error.message);
+        $('queryinfo').textContent = '请检查筛选条件、登录状态和服务连接。';
+        $('page-info').textContent = '查询失败';
+        throw error;
+      } finally {
+        setBusy(button, false);
+      }
+    }
+    function clearQuery() {
+      for (const id of ['quser', 'qlocation', 'query-min-lon', 'query-min-lat', 'query-max-lon', 'query-max-lat']) $(id).value = '';
+      clearTimeValue('start'); clearTimeValue('end');
+      $('deleted').value = 'false';
+      state.lastQuery = '';
+      state.rows = [];
+      resetPaging();
+      $('next').disabled = $('prev').disabled = true;
+      $('queryinfo').textContent = '设置条件后开始查询。';
+      $('page-info').textContent = '第 0 页';
+      renderEmptyRows('暂无查询结果', '使用上方条件检索签到记录。');
+    }
+    function selectRecord(row) {
+      state.selected = row;
+      $('selected').textContent = `用户 ${row.user_id} · ${row.checkin_id} · 版本 ${row.version}`;
+      for (const [id, key] of [['etime', 'checkin_time_utc'], ['elat', 'latitude'], ['elon', 'longitude'], ['elid', 'location_id'], ['econtent', 'content']]) $(id).value = row[key] ?? '';
+      for (const id of ['save', 'delete', 'restore', 'purge']) $(id).disabled = state.role !== 'admin';
+      if (state.role === 'admin') showView('manage');
+      else notice('只读账号可查看记录；维护操作需要管理员权限。');
+    }
+    function recordPath() {
+      if (!state.selected) throw new Error('请先从查询结果中选择记录。');
+      return `/api/users/${encodeURIComponent(state.selected.user_id)}/checkins/${encodeURIComponent(state.selected.checkin_id)}`;
+    }
+    function makeKey() {
+      if (crypto.randomUUID) return crypto.randomUUID();
+      return Array.from(crypto.getRandomValues(new Uint8Array(16)), value => value.toString(16).padStart(2, '0')).join('');
+    }
+    function addTimeRangeParams(params, startId, endId) {
+      const startValue = $(startId).value;
+      const endValue = $(endId).value;
+      const hourValue = /^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):00$/;
+      if ((startValue && !hourValue.test(startValue)) || (endValue && !hourValue.test(endValue))) {
+        throw new Error('开始和结束时间必须按 YYYY-MM-DD HH:00 选择整点。');
+      }
+      const start = startValue ? new Date(`${startValue}:00Z`) : null;
+      const end = endValue ? new Date(`${endValue}:00Z`) : null;
+      if (start && !Number.isFinite(start.getTime())) throw new Error('开始时间无效，请重新选择。');
+      if (end && !Number.isFinite(end.getTime())) throw new Error('结束时间无效，请重新选择。');
+      if (start && end && start >= end) throw new Error('开始时间必须早于结束时间。');
+      if (start) params.set('start', start.toISOString());
+      if (end) params.set('end', end.toISOString());
+    }
+    function normalizedLongitude(value) {
+      return ((value + 180) % 360 + 360) % 360 - 180;
+    }
+    function mapBoundsParam() {
+      const bounds = state.map.getBounds();
+      const south = Math.max(-85.051129, bounds.getSouth());
+      const north = Math.min(85.051129, bounds.getNorth());
+      if (bounds.getEast() - bounds.getWest() >= 359.999) return `-180,${south},180,${north}`;
+      const west = normalizedLongitude(bounds.getWest());
+      const east = normalizedLongitude(bounds.getEast());
+      return `${west.toFixed(7)},${south.toFixed(7)},${east.toFixed(7)},${north.toFixed(7)}`;
+    }
+    function visualizeQuery() {
+      const params = state.lastQuery ? new URLSearchParams(state.lastQuery) : queryParams();
+      state.spatialQuery = {
+        user_id: params.get('user_id'), location_id: params.get('location_id'),
+        start: params.get('start'), end: params.get('end'), bbox: params.get('bbox'),
+        include_deleted: params.get('include_deleted') === 'true'
+      };
+      const labels = [];
+      if (state.spatialQuery.user_id) labels.push(`用户 ${state.spatialQuery.user_id}`);
+      if (state.spatialQuery.location_id) labels.push(`地点 ${state.spatialQuery.location_id}`);
+      if (state.spatialQuery.start || state.spatialQuery.end) labels.push(`时间 ${state.spatialQuery.start || '不限'} 至 ${state.spatialQuery.end || '不限'}`);
+      if (state.spatialQuery.bbox) labels.push(`空间 ${state.spatialQuery.bbox}`);
+      if (state.spatialQuery.include_deleted) labels.push('包含已删除记录');
+      $('spatial-query-summary').textContent = `可视化当前查询条件：${labels.length ? labels.join(' · ') : '未设置筛选条件'}。地图显示受当前视野限制的签到样本。`;
+      $('spatial-query-context').classList.remove('hidden');
+      state.spatialFocusBounds = state.spatialQuery.bbox
+        ? (() => { const [west, south, east, north] = state.spatialQuery.bbox.split(',').map(Number); return { west, south, east, north }; })()
+        : null;
+      state.mapFitted = Boolean(state.spatialFocusBounds);
+      showView('spatial');
+    }
+    function clearSpatialQuery() {
+      state.spatialQuery = null;
+      state.spatialFocusBounds = null;
+      state.mapFitted = false;
+      $('spatial-query-context').classList.add('hidden');
+      if (state.view === 'spatial') scheduleSpatialLoad();
+    }
+    function setMapError(error) {
+      const message = error?.message || String(error);
+      setMapStatus(`地图数据读取失败：${message}`, 'error');
+      $('map-count').textContent = '—';
+      state.mapHeat?.clearLayers();
+      if (state.mapPointCanvas) state.mapPointCanvas.style.display = 'none';
+      notice(`空间地图：${message}`, true);
+    }
+    function setMapStatus(message, status = '') {
+      const item = $('map-status');
+      item.textContent = message;
+      item.className = `map-status${status ? ` ${status}` : ''}`;
+      item.setAttribute('aria-busy', String(status === 'loading'));
+    }
+    function ensureMap() {
+      if (state.map) return;
+      if (!window.L) throw new Error('Leaflet 未能加载，请检查网络后刷新页面。');
+      state.map = L.map('map', { minZoom: 2, maxZoom: 18, zoomControl: true }).setView([20, 0], 2);
+      const pointsPane = state.map.createPane('webglPointsPane');
+      pointsPane.style.zIndex = '450';
+      pointsPane.style.pointerEvents = 'none';
+      state.map.getPane('popupPane').style.zIndex = '1000';
+      const tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>'
+      });
+      tiles.on('loading', () => {
+        state.mapTilesLoaded = false;
+        state.mapTileErrors = 0;
+        $('map-tile-status').textContent = '正在加载当前视野的 OpenStreetMap 瓦片…';
+      });
+      tiles.on('tileerror', () => { state.mapTileErrors++; });
+      tiles.on('load', () => {
+        state.mapTilesLoaded = true;
+        $('map-tile-status').textContent = state.mapTileErrors
+          ? `OpenStreetMap 底图部分加载失败（${state.mapTileErrors} 张瓦片），可拖动或缩放重试。`
+          : 'OpenStreetMap 道路与地名底图已加载';
+      });
+      tiles.addTo(state.map);
+      state.mapHeat = L.layerGroup();
+      state.map.on('moveend', scheduleSpatialLoad);
+      state.map.on('move', updateWebGLPan);
+      state.map.on('zoomstart', () => {
+        state.mapZooming = true;
+        if ($('map-layer').value === 'points' && state.mapPointCanvas) state.mapPointCanvas.style.visibility = 'hidden';
+      });
+      state.map.on('zoomend', () => {
+        state.mapZooming = false;
+        if (!state.mapData) return;
+        if ($('map-layer').value === 'points') drawWebGLPoints(state.mapData.points || []);
+        else renderSpatial(state.mapData);
+      });
+      state.map.on('resize', syncHeatCanvasSize);
+      state.map.on('click', event => showNearestSpatialPoint(event.latlng));
+    }
+    function syncHeatCanvasSize() {
+      const canvas = state.map?.getContainer().querySelector('.leaflet-heatmap-layer');
+      if (!canvas) return;
+      const size = state.map.getSize();
+      canvas.style.width = `${size.x}px`;
+      canvas.style.height = `${size.y}px`;
+    }
+    function scheduleSpatialLoad() {
+      clearTimeout(state.mapTimer);
+      const requestId = ++state.mapRequest;
+      state.map?.closePopup();
+      state.mapController?.abort();
+      state.mapController = null;
+      setMapStatus('正在刷新地图数据…', 'loading');
+      state.mapTimer = setTimeout(() => loadSpatialData(requestId).catch(error => {
+        if (requestId === state.mapRequest) setMapError(error);
+      }), 180);
+    }
+    function spatialExtentBounds(extent) {
+      if (!extent) return null;
+      const east = extent.east < extent.west ? extent.east + 360 : extent.east;
+      return L.latLngBounds(
+        [Math.max(-85.051129, extent.south), extent.west],
+        [Math.min(85.051129, extent.north), east]
+      );
+    }
+    function createWebGLProgram(gl) {
+      const compile = (type, source) => {
+        const shader = gl.createShader(type);
+        gl.shaderSource(shader, source);
+        gl.compileShader(shader);
+        if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+          const message = gl.getShaderInfoLog(shader);
+          gl.deleteShader(shader);
+          throw new Error(`WebGL 签到点着色器编译失败：${message}`);
+        }
+        return shader;
+      };
+      const vertex = compile(gl.VERTEX_SHADER, `
+        attribute vec2 a_position;
+        attribute float a_size;
+        attribute float a_alpha;
+        uniform vec2 u_resolution;
+        uniform float u_pixel_ratio;
+        varying float v_alpha;
+        void main() {
+          vec2 clip = (a_position / u_resolution) * 2.0 - 1.0;
+          gl_Position = vec4(clip.x, -clip.y, 0.0, 1.0);
+          gl_PointSize = a_size * u_pixel_ratio;
+          v_alpha = a_alpha;
+        }
+      `);
+      const fragment = compile(gl.FRAGMENT_SHADER, `
+        precision mediump float;
+        varying float v_alpha;
+        void main() {
+          float distanceFromCenter = length(gl_PointCoord - vec2(0.5)) * 2.0;
+          float edge = 1.0 - smoothstep(0.55, 1.0, distanceFromCenter);
+          if (edge < 0.01) discard;
+          gl_FragColor = vec4(0.85, 0.12, 0.18, v_alpha * edge);
+        }
+      `);
+      const program = gl.createProgram();
+      gl.attachShader(program, vertex);
+      gl.attachShader(program, fragment);
+      gl.linkProgram(program);
+      if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+        throw new Error(`WebGL 签到点程序链接失败：${gl.getProgramInfoLog(program)}`);
+      }
+      return program;
+    }
+    function ensureWebGLCanvas() {
+      if (state.mapGL) return;
+      if (!state.mapPointCanvas) {
+        state.mapPointCanvas = L.DomUtil.create('canvas', 'map-points-webgl');
+        state.mapPointCanvas.id = 'map-points-webgl';
+        state.mapPointCanvas.setAttribute('aria-label', 'WebGL 签到点图层');
+        state.map.getPane('webglPointsPane').appendChild(state.mapPointCanvas);
+      }
+      const gl = state.mapPointCanvas.getContext('webgl', { alpha: true, antialias: true, premultipliedAlpha: true, preserveDrawingBuffer: true });
+      if (!gl) throw new Error('浏览器未提供可用的 WebGL，无法绘制签到点；可切换热力图或检查浏览器图形加速设置。');
+      const program = createWebGLProgram(gl);
+      const buffer = gl.createBuffer();
+      state.mapGL = {
+        gl, program, buffer,
+        position: gl.getAttribLocation(program, 'a_position'),
+        size: gl.getAttribLocation(program, 'a_size'),
+        alpha: gl.getAttribLocation(program, 'a_alpha'),
+        resolution: gl.getUniformLocation(program, 'u_resolution'),
+        pixelRatio: gl.getUniformLocation(program, 'u_pixel_ratio')
+      };
+      gl.enable(gl.BLEND);
+      gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    }
+    function drawWebGLPoints(points) {
+      ensureWebGLCanvas();
+      const canvas = state.mapPointCanvas;
+      const { gl, program, buffer } = state.mapGL;
+      const size = state.map.getSize();
+      const ratio = window.devicePixelRatio || 1;
+      canvas.style.width = `${size.x}px`;
+      canvas.style.height = `${size.y}px`;
+      canvas.style.transform = '';
+      const origin = state.map.containerPointToLayerPoint([0, 0]);
+      canvas.style.left = `${origin.x}px`;
+      canvas.style.top = `${origin.y}px`;
+      canvas.style.visibility = 'visible';
+      state.mapPointsOffset = { x: 0, y: 0 };
+      state.mapPointsCenter = state.map.getCenter();
+      canvas.width = Math.round(size.x * ratio);
+      canvas.height = Math.round(size.y * ratio);
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.useProgram(program);
+      gl.uniform2f(state.mapGL.resolution, size.x, size.y);
+      gl.uniform1f(state.mapGL.pixelRatio, ratio);
+      const zoom = state.map.getZoom();
+      const areaUnits = Math.max(1, size.x * size.y / 10000);
+      const density = points.length / areaUnits;
+      const pointSize = Math.max(2.8, Math.min(5.2, (zoom < 4 ? 3.5 : zoom < 9 ? 4.0 : 4.5) / Math.sqrt(Math.max(1, density / 6))));
+      const alpha = Math.max(.22, Math.min(.58, .58 / Math.sqrt(Math.max(1, points.length / 5000))));
+      const vertices = [];
+      state.mapScreenPoints = [];
+      for (const record of points) {
+        const point = state.map.latLngToContainerPoint([Number(record.latitude), Number(record.longitude)]);
+        if (point.x < -4 || point.y < -4 || point.x > size.x + 4 || point.y > size.y + 4) continue;
+        vertices.push(point.x, point.y, pointSize, alpha);
+        state.mapScreenPoints.push({ record, x: point.x, y: point.y });
+      }
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(vertices), gl.DYNAMIC_DRAW);
+      const stride = 4 * Float32Array.BYTES_PER_ELEMENT;
+      for (const [location, count, offset] of [[state.mapGL.position, 2, 0], [state.mapGL.size, 1, 2], [state.mapGL.alpha, 1, 3]]) {
+        gl.enableVertexAttribArray(location);
+        gl.vertexAttribPointer(location, count, gl.FLOAT, false, stride, offset * Float32Array.BYTES_PER_ELEMENT);
+      }
+      gl.drawArrays(gl.POINTS, 0, vertices.length / 4);
+      canvas.dataset.pointCount = String(vertices.length / 4);
+      canvas.dataset.zoom = String(zoom);
+      canvas.dataset.pointSize = pointSize.toFixed(2);
+      canvas.dataset.pointAlpha = alpha.toFixed(2);
+      canvas.dataset.firstPointX = state.mapScreenPoints[0]?.x.toFixed(2) || '';
+      canvas.dataset.firstPointY = state.mapScreenPoints[0]?.y.toFixed(2) || '';
+      canvas.dataset.firstPointId = state.mapScreenPoints[0]?.record.checkin_id || '';
+      canvas.dataset.firstPointUserId = state.mapScreenPoints[0]?.record.user_id || '';
+    }
+    function updateWebGLPan() {
+      if (!state.mapPointCanvas || state.mapZooming || $('map-layer').value !== 'points' || !state.mapPointsCenter) return;
+      const zoom = state.map.getZoom();
+      const shift = state.map.project(state.mapPointsCenter, zoom).subtract(state.map.project(state.map.getCenter(), zoom));
+      state.mapPointsOffset = { x: shift.x, y: shift.y };
+    }
+    function adaptiveHeatMaximum(points, radius) {
+      const cellSize = Math.max(1, radius / 2);
+      const cells = new Map();
+      for (const point of points) {
+        const pixel = state.map.latLngToContainerPoint([Number(point.latitude), Number(point.longitude)]);
+        const key = `${Math.floor(pixel.x / cellSize)}:${Math.floor(pixel.y / cellSize)}`;
+        cells.set(key, (cells.get(key) || 0) + 1);
+      }
+      if (!cells.size) return 1;
+      const density = Array.from(cells.values()).sort((a, b) => a - b);
+      const percentile98 = density[Math.min(density.length - 1, Math.floor(density.length * .98))];
+      return Math.max(1, percentile98 * 1.35);
+    }
+    function renderSpatial(data) {
+      const points = Array.isArray(data.points) ? data.points : [];
+      const layer = $('map-layer').value;
+      state.mapHeat.clearLayers();
+      if (layer === 'heat') {
+        if (typeof L.heatLayer !== 'function') throw new Error('热力图组件未加载，请检查网络后刷新页面。');
+        if (state.mapPointCanvas) state.mapPointCanvas.style.display = 'none';
+        const zoom = state.map.getZoom();
+        const radius = zoom < 4 ? 10 : zoom < 7 ? 13 : zoom < 10 ? 17 : 21;
+        const max = adaptiveHeatMaximum(points, radius);
+        const heat = L.heatLayer(points.map(point => [Number(point.latitude), Number(point.longitude), 1]), {
+          radius, blur: Math.round(radius * .72), minOpacity: .08, maxZoom: zoom, max,
+          gradient: { 0: '#2146a8', .18: '#168de2', .36: '#22c99a', .54: '#f3e52b', .72: '#ff941e', 1: '#d7191c' }
+        });
+        state.mapHeat.addLayer(heat);
+        if (!state.map.hasLayer(state.mapHeat)) state.map.addLayer(state.mapHeat);
+        const heatCanvas = state.map.getContainer().querySelector('.leaflet-heatmap-layer');
+        if (heatCanvas) heatCanvas.dataset.heatMaximum = String(max);
+      } else {
+        if (state.map.hasLayer(state.mapHeat)) state.map.removeLayer(state.mapHeat);
+        ensureWebGLCanvas();
+        state.mapPointCanvas.style.display = 'block';
+        drawWebGLPoints(points);
+      }
+      $('map-count').textContent = number(data.count);
+    }
+    function pointPopup(record) {
+      const box = document.createElement('div');
+      box.className = 'map-popup';
+      box.append(element('strong', '真实签到记录'));
+      box.append(element('span', `记录 ID：${record.checkin_id}`));
+      box.append(element('span', `用户 ID：${record.user_id}`));
+      box.append(element('span', `签到时间：${record.checkin_time_utc}`));
+      box.append(element('span', `坐标：${Number(record.latitude).toFixed(6)}, ${Number(record.longitude).toFixed(6)}`));
+      box.append(element('span', `地点 ID：${record.location_id}`));
+      return box;
+    }
+    function showNearestSpatialPoint(latlng) {
+      if ($('map-layer').value !== 'points') return;
+      const click = state.map.latLngToContainerPoint(latlng);
+      const clicked = L.point(click.x - state.mapPointsOffset.x, click.y - state.mapPointsOffset.y);
+      let nearest = null, nearestDistance = 11;
+      for (const item of state.mapScreenPoints) {
+        const distance = clicked.distanceTo([item.x, item.y]);
+        if (distance < nearestDistance) {
+          nearest = item.record;
+          nearestDistance = distance;
+        }
+      }
+      if (!nearest) return;
+      L.popup({ maxWidth: 320 }).setLatLng([Number(nearest.latitude), Number(nearest.longitude)])
+        .setContent(pointPopup(nearest)).openOn(state.map);
+    }
+    function setMapRange(bbox) {
+      const [west, south, east, north] = bbox.split(',').map(Number);
+      if ([west, south, east, north].some(value => !Number.isFinite(value))) {
+        $('map-range').textContent = '等待地图加载';
+        return;
+      }
+      $('map-range').textContent = `经度 ${Math.round(west)}°–${Math.round(east)}° · 纬度 ${Math.round(south)}°–${Math.round(north)}°`;
+    }
+    async function loadSpatialData(requestId = ++state.mapRequest) {
+      if (!state.map || requestId !== state.mapRequest) return;
+      clearTimeout(state.mapTimer);
+      state.mapTimer = null;
+      const bbox = mapBoundsParam();
+      const zoom = state.map.getZoom();
+      const maxPoints = zoom < 4 ? 30000 : zoom < 8 ? 24000 : 30000;
+      const params = new URLSearchParams({ bbox, max_points: String(maxPoints) });
+      if (state.spatialQuery) {
+        if (state.spatialQuery.start) params.set('start', state.spatialQuery.start);
+        if (state.spatialQuery.end) params.set('end', state.spatialQuery.end);
+        for (const key of ['user_id', 'location_id']) if (state.spatialQuery[key]) params.set(key, state.spatialQuery[key]);
+        if (state.spatialQuery.bbox) params.set('filter_bbox', state.spatialQuery.bbox);
+        if (state.spatialQuery.include_deleted) params.set('include_deleted', 'true');
+      }
+      state.map.closePopup();
+      state.mapController?.abort();
+      const controller = new AbortController();
+      state.mapController = controller;
+      state.mapLoading = true;
+      setMapRange(bbox);
+      setMapStatus('正在刷新地图数据…', 'loading');
+      let data;
+      try {
+        data = await api(`/api/checkins/spatial?${params}`, { signal: controller.signal });
+      } catch (error) {
+        if (requestId !== state.mapRequest || error.name === 'AbortError') return;
+        throw error;
+      } finally {
+        if (requestId === state.mapRequest) {
+          state.mapLoading = false;
+          state.mapController = null;
+        }
+      }
+      if (requestId !== state.mapRequest) return;
+      state.mapData = data;
+      renderSpatial(data);
+      setMapStatus('地图数据已更新', 'success');
+      if (!state.mapFitted && data.count) {
+        state.mapFitted = true;
+        const bounds = spatialExtentBounds(data.extent);
+        if (bounds) state.map.fitBounds(bounds.pad(.08), { padding: [24, 24], maxZoom: 8 });
+      }
+    }
+    function fitMapToData() {
+      const data = state.mapData;
+      if (!data?.count || !data.extent) {
+        notice('当前视野没有可定位的签到数据。');
+        return;
+      }
+      state.mapFitted = true;
+      const bounds = spatialExtentBounds(data.extent);
+      if (bounds) state.map.fitBounds(bounds.pad(.08), { padding: [24, 24], maxZoom: 8 });
+    }
+    function drawChart(items) {
+      const canvas = $('chart');
+      const rect = canvas.getBoundingClientRect();
+      if (!rect.width) return;
+      const ratio = window.devicePixelRatio || 1;
+      canvas.width = Math.round(rect.width * ratio);
+      canvas.height = Math.round(rect.height * ratio);
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+      const width = rect.width, height = rect.height;
+      ctx.clearRect(0, 0, width, height);
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, width, height);
+      state.chartBars = [];
+      if (!items.length) {
+        ctx.fillStyle = '#7b8d9b'; ctx.font = '13px Inter, sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('运行统计查询后，真实聚合结果将在此显示', width / 2, height / 2);
+        return;
+      }
+      const pad = { left: 48, right: 16, top: 18, bottom: 42 };
+      const plotW = width - pad.left - pad.right, plotH = height - pad.top - pad.bottom;
+      const values = items.map(item => Number(item.count));
+      const max = Math.max(1, ...values);
+      const tickMax = Math.ceil(max / 4);
+      ctx.font = '10px Inter, sans-serif';
+      ctx.textAlign = 'right';
+      for (let i = 0; i <= 4; i++) {
+        const y = pad.top + plotH * i / 4;
+        ctx.strokeStyle = '#e9eef2'; ctx.beginPath(); ctx.moveTo(pad.left, y); ctx.lineTo(width - pad.right, y); ctx.stroke();
+        ctx.fillStyle = '#7b8d9b'; ctx.fillText(number(tickMax * (4 - i)), pad.left - 8, y + 3);
+      }
+      const slot = plotW / items.length;
+      const barW = Math.max(2, Math.min(28, slot * .64));
+      state.chartBars = items.map((item, index) => {
+        const value = Number(item.count);
+        const barH = Math.max(value ? 2 : 0, value / max * plotH);
+        const x = pad.left + slot * index + (slot - barW) / 2;
+        const y = pad.top + plotH - barH;
+        ctx.fillStyle = '#16838a';
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(x, y, barW, barH, [4, 4, 0, 0]); else ctx.rect(x, y, barW, barH);
+        ctx.fill();
+        const labelEvery = Math.max(1, Math.ceil(items.length / 14));
+        if (index % labelEvery === 0 || index === items.length - 1) {
+          ctx.fillStyle = '#748798'; ctx.textAlign = 'center';
+          let label = String(item.bucket);
+          if (items.length > 14 && label.length > 10) label = label.slice(5);
+          ctx.fillText(label, x + barW / 2, height - 15);
+        }
+        return { x, y, w: barW, h: barH, item };
+      });
+    }
+    async function loadStats() {
+      const uid = $('stats-user').value.trim();
+      if (!uid) throw new Error('请输入用户 ID。');
+      const params = new URLSearchParams({ granularity: $('grain').value });
+      addTimeRangeParams(params, 'stats-start', 'stats-end');
+      const button = $('stats');
+      setBusy(button, true, '统计中…');
+      $('statsinfo').textContent = '正在由数据库聚合…';
+      try {
+        const data = await api(`/api/users/${encodeURIComponent(uid)}/time-distribution?${params}`);
+        state.stats = Array.isArray(data.items) ? data.items : [];
+        drawChart(state.stats);
+        const total = state.stats.reduce((sum, item) => sum + Number(item.count || 0), 0);
+        const peak = state.stats.reduce((best, item) => Number(item.count) > Number(best?.count || 0) ? item : best, null);
+        $('stats-total').textContent = number(total);
+        $('stats-peak').textContent = peak ? `${peak.bucket}（${number(peak.count)}）` : '无记录';
+        $('stats-zone').textContent = 'UTC';
+        $('statsinfo').textContent = `用户 ${uid} · ${data.granularity} 粒度 · ${number(state.stats.length)} 个分组 · UTC · 数据库聚合结果`;
+      } catch (error) {
+        state.stats = [];
+        drawChart([]);
+        $('statsinfo').textContent = `统计失败：${error.message}`;
+        $('stats-total').textContent = '—'; $('stats-peak').textContent = '—'; $('stats-zone').textContent = '—';
+        throw error;
+      } finally { setBusy(button, false); }
+    }
+    async function loadVisitors() {
+      const lid = $('visitor-location').value.trim();
+      if (!lid) throw new Error('请输入地点 ID。');
+      const params = new URLSearchParams({ limit: '100' });
+      addTimeRangeParams(params, 'visitor-start', 'visitor-end');
+      state.visitorsCursor = -1;
+      await fetchVisitors(lid, params, false);
+    }
+    async function fetchVisitors(lid, params, next) {
+      if (next && state.visitorMore && params.has('after_user')) params.set('after_user', params.get('after_user'));
+      const data = await api(`/api/locations/${encodeURIComponent(lid)}/users?${params}`);
+      const body = $('visitor-rows');
+      if (!next) body.replaceChildren();
+      for (const item of data.items || []) {
+        const row = document.createElement('tr');
+        row.append(element('td', item.user_id, 'numeric'), element('td', number(item.checkins), 'numeric'));
+        body.append(row);
+      }
+      state.visitorMore = Boolean(data.has_more);
+      state.visitorsCursor = data.next_user ?? -1;
+      $('visitors').classList.remove('hidden');
+      $('visitor-info').textContent = `${number((data.items || []).length)} 位用户${state.visitorMore ? ' · 还有后续用户' : ''} · 当前页`;
+      if (state.visitorMore) {
+        let more = $('visitor-next');
+        if (!more) {
+          more = element('button', '加载下一页', 'btn secondary small');
+          more.id = 'visitor-next'; more.type = 'button';
+          more.addEventListener('click', async () => {
+            try {
+              const nextParams = new URLSearchParams({ limit: '100', after_user: String(state.visitorsCursor) });
+              addTimeRangeParams(nextParams, 'visitor-start', 'visitor-end');
+              await fetchVisitors($('visitor-location').value.trim(), nextParams, true);
+            } catch (error) { notice(error.message, true); }
+          });
+          $('visitor-info').after(more);
+        }
+        more.classList.remove('hidden');
+      } else if ($('visitor-next')) $('visitor-next').classList.add('hidden');
+    }
+    async function tasks() {
+      if (state.role !== 'admin') throw new Error('请使用管理员账号查看导入任务。');
+      const rows = await api('/api/import-tasks');
+      const list = $('tasklist');
+      list.replaceChildren();
+      if (!rows.length) {
+        list.append(element('div', '尚无导入任务。', 'empty'));
+        return;
+      }
+      for (const task of rows) {
+        const card = document.createElement('article'); card.className = 'task';
+        const top = document.createElement('div'); top.className = 'task-top';
+        top.append(element('div', task.filename || task.task_id, 'task-title'), element('span', task.state, 'badge'));
+        const details = element('div', `原始 ${number(task.raw_rows)} · 清洗保留 ${number(task.clean_rows)} · 剔除 ${number(task.removed_rows)} · 新增 ${number(task.inserted_rows)} · 重复 ${number(task.duplicate_rows)}${task.error ? ` · ${task.error}` : ''}`, 'task-details');
+        const actions = document.createElement('div'); actions.className = 'task-actions';
+        const actionStates = {
+          load: ['ready', 'load_failed'].includes(task.state),
+          'retry-clean': task.state === 'clean_failed',
+          cancel: !['completed', 'cancelled'].includes(task.state)
+        };
+        const actionHints = {
+          load: '清洗完成后才能入库；入库失败时可续跑。',
+          'retry-clean': task.state === 'clean_queued' || task.state === 'cleaning'
+            ? '任务正在等待清洗或清洗中，请等待任务完成。'
+            : '只有清洗失败的任务可以重新清洗。',
+          cancel: '已结束的任务不能取消。'
+        };
+        for (const [label, operation] of [['入库 / 重试', 'load'], ['重新清洗', 'retry-clean'], ['取消任务', 'cancel']]) {
+          const button = element('button', label, 'btn secondary small'); button.type = 'button';
+          button.disabled = !actionStates[operation];
+          if (button.disabled) button.title = actionHints[operation];
+          button.addEventListener('click', async () => {
+            try { await api(`/api/import-tasks/${encodeURIComponent(task.task_id)}/${operation}`, { method: 'POST' }); notice('操作已提交'); await tasks(); }
+            catch (error) { notice(error.message, true); }
+          });
+          actions.append(button);
+        }
+        for (const [label, kind] of [['下载异常记录', 'anomalies'], ['下载清洗结果', 'cleaned']]) {
+          const button = element('button', label, 'btn ghost small'); button.type = 'button';
+          button.addEventListener('click', async () => {
+            try {
+              const response = await fetch(`/api/import-tasks/${encodeURIComponent(task.task_id)}/artifacts/${kind}`, { headers: { Authorization: `Bearer ${state.token}` } });
+              if (!response.ok) throw new Error(`下载失败（HTTP ${response.status}）`);
+              const url = URL.createObjectURL(await response.blob());
+              const anchor = document.createElement('a'); anchor.href = url; anchor.download = kind === 'cleaned' ? 'cleaned.tsv' : 'anomalies.csv'; anchor.click();
+              setTimeout(() => URL.revokeObjectURL(url), 5000);
+            } catch (error) { notice(error.message || String(error), true); }
+          });
+          actions.append(button);
+        }
+        card.append(top, details, actions); list.append(card);
+      }
+    }
+    async function refreshCurrent() {
+      await checkHealth();
+      if (state.role === 'admin') await loadDatabaseStatus();
+      if (state.view === 'query' && state.lastQuery) await search({ refresh: true });
+      else if (state.view === 'analytics' && $('stats-user').value.trim()) await loadStats();
+      else if (state.view === 'manage' && state.role === 'admin') await tasks();
+    }
+
+    document.querySelectorAll('.nav button[data-view], [data-go]').forEach(button => button.addEventListener('click', () => showView(button.dataset.view || button.dataset.go)));
+    bind('login', async () => {
+      const button = $('login'); setBusy(button, true, '登录中…');
+      try {
+        const data = await api('/api/login', { method: 'POST', body: JSON.stringify({ username: $('username').value, password: $('password').value }) });
+        state.token = data.access_token; state.role = data.role;
+        $('password').value = ''; updateRoleUI();
+        notice(`已登录：${state.role === 'admin' ? '管理员' : '只读用户'}`);
+        if (state.role === 'admin') await loadDatabaseStatus();
+        if (state.role === 'admin' && state.view === 'manage') await tasks();
+      } finally { setBusy(button, false); }
+    });
+    bind('logout', () => {
+      state.token = ''; state.role = ''; state.db = null; state.selected = null;
+      $('metric-total').textContent = $('metric-active').textContent = $('metric-nodes').textContent = $('metric-shards').textContent = '—';
+      $('overview-nodes').replaceChildren(element('div', '管理员登录后可查询节点信息。', 'empty'));
+      for (const id of ['save', 'delete', 'restore', 'purge']) $(id).disabled = true;
+      updateRoleUI(); notice('已安全退出');
+    });
+    bind('refresh', refreshCurrent);
+    bind('apply-base', async () => {
+      $('api-settings').open = false;
+      await refreshCurrent();
+    });
+    bind('search', () => search());
+    bind('next', () => search({ next: true }));
+    bind('prev', () => search({ previous: true }));
+    bind('clear', clearQuery);
+    bind('refresh-query', () => search({ refresh: true }));
+    bind('visualize-query', visualizeQuery);
+    bind('clear-spatial-query', clearSpatialQuery);
+    bind('map-refresh', () => {
+      clearTimeout(state.mapTimer);
+      return loadSpatialData().catch(setMapError);
+    });
+    bind('map-fit', fitMapToData);
+    bind('stats', loadStats);
+    bind('users', loadVisitors);
+    bind('status', loadDatabaseStatus);
+    bind('tasks', tasks);
+    bind('upload', async () => {
+      if (state.role !== 'admin') throw new Error('请使用管理员账号执行文件导入。');
+      if (!$('file').files.length) throw new Error('请选择 TXT 或 TSV 文件。');
+      const form = new FormData(); form.append('file', $('file').files[0]);
+      const data = await api(`/api/import-tasks?drop_zero_zero=${$('zero').checked}`, { method: 'POST', body: form });
+      notice(`导入任务已创建：${data.task_id}`); await tasks();
+    });
+    bind('create', async () => {
+      const body = { user_id: $('uid').value, checkin_time_utc: $('stamp').value, latitude: $('lat').value, longitude: $('lon').value, location_id: $('lid').value, content: $('content').value };
+      const data = await api('/api/checkins', { method: 'POST', headers: { 'Idempotency-Key': makeKey() }, body: JSON.stringify(body) });
+      notice(`签到新增成功：${data.checkin_id}`);
+    });
+    bind('save', async () => {
+      const body = { expected_version: state.selected.version, checkin_time_utc: $('etime').value, latitude: $('elat').value, longitude: $('elon').value, location_id: $('elid').value, content: $('econtent').value };
+      state.selected = await api(recordPath(), { method: 'PATCH', body: JSON.stringify(body) });
+      notice('记录已更新，请重新查询以刷新结果。');
+    });
+    bind('delete', async () => {
+      if (!state.selected || !confirm('确认逻辑删除所选签到？')) return;
+      state.selected = await api(`${recordPath()}?expected_version=${state.selected.version}`, { method: 'DELETE' });
+      notice('记录已逻辑删除。');
+    });
+    bind('restore', async () => {
+      if (!state.selected) throw new Error('请先选择记录。');
+      state.selected = await api(`${recordPath()}/restore`, { method: 'POST', body: JSON.stringify({ expected_version: state.selected.version }) });
+      notice('记录已恢复。');
+    });
+    bind('purge', async () => {
+      if (!state.selected || !confirm('永久删除不可恢复，审计记录仍保留。确认继续？')) return;
+      await api(recordPath().replace('/api/', '/api/admin/') + `/permanent?expected_version=${state.selected.version}`, { method: 'DELETE' });
+      state.selected = null; $('selected').textContent = '记录已永久删除。';
+      for (const id of ['save', 'delete', 'restore', 'purge']) $(id).disabled = true;
+      notice('记录已永久删除。');
+    });
+    for (const id of ['quser', 'qlocation', 'start', 'end', 'query-min-lon', 'query-min-lat', 'query-max-lon', 'query-max-lat']) $(id).addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); search().catch(error => notice(error.message, true)); } });
+    $('page-size').addEventListener('change', () => { if (state.lastQuery) search().catch(error => notice(error.message, true)); });
+    $('map-layer').addEventListener('change', () => {
+      if (!state.mapData) return;
+      setMapStatus('正在切换地图图层…', 'loading');
+      try {
+        renderSpatial(state.mapData);
+        setMapStatus('地图图层已更新', 'success');
+      } catch (error) { setMapError(error); }
+    });
+    $('chart').addEventListener('mousemove', event => {
+      const rect = $('chart').getBoundingClientRect();
+      const x = event.clientX - rect.left, y = event.clientY - rect.top;
+      const bar = (state.chartBars || []).find(item => x >= item.x && x <= item.x + item.w && y >= item.y && y <= item.y + item.h);
+      const tip = $('chart-tooltip');
+      if (!bar) { tip.style.display = 'none'; return; }
+      tip.textContent = `${bar.item.bucket} · ${number(bar.item.count)} 条`;
+      tip.style.display = 'block'; tip.style.left = `${Math.min(x + 10, rect.width - 150)}px`; tip.style.top = `${Math.max(0, y - 32)}px`;
+    });
+    $('chart').addEventListener('mouseleave', () => $('chart-tooltip').style.display = 'none');
+    const resizeObserver = new ResizeObserver(() => {
+      if (state.map && state.view === 'spatial') {
+        state.map.invalidateSize({ pan: false });
+        scheduleSpatialLoad();
+      }
+      drawChart(state.stats);
+    });
+    resizeObserver.observe($('map')); resizeObserver.observe($('chart'));
+    initTimePickers();
+    checkHealth();
+    drawChart([]);
+  </script>
+</body>
+</html>

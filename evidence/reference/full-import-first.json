@@ -1,0 +1,31 @@
+{
+  "task_id": "bdd975b5-36ef-44dc-98a1-a9baaeda4d8f",
+  "filename": "Gowalla_totalCheckins.txt",
+  "source_sha256": "4e02ea12586a1bfb986b468d78672ab256bab5e25559aca2cc23e1ecb55df1ea",
+  "source_bytes": 394645737,
+  "state": "completed",
+  "raw_rows": 6442892,
+  "clean_rows": 6442262,
+  "removed_rows": 630,
+  "inserted_rows": 6442262,
+  "duplicate_rows": 0,
+  "error": null,
+  "summary": {
+    "raw_rows": 6442892,
+    "clean_rows": 6442262,
+    "removed_rows": 630,
+    "rule_version": "group1-v2-adapter1",
+    "cleaned_sha256": "e9bc1d18547da77031856205bb8b86006fa4e3ce72a86b94e384513a29182347",
+    "zero_zero_kept": 135,
+    "file_duplicates": 601
+  },
+  "cleaned_path": "8611fc4b-2247-4872-bf16-25732f8e26b0",
+  "drop_zero_zero": false,
+  "rule_version": "group1-v2-adapter1",
+  "cancel_requested": false,
+  "created_at": "2026-11-25T04:44:51.571710+00:00",
+  "updated_at": "2026-11-25T05:02:49.309540+00:00",
+  "pending_rows": 0,
+  "counts_verified": true,
+  "acceptance_elapsed_seconds": 1082.18
+}

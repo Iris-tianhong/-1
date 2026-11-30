@@ -1,0 +1,10 @@
+{
+  "passed": true,
+  "checks": [
+    "page loads without JS errors",
+    "viewer login",
+    "viewer create rejected",
+    "logout"
+  ],
+  "databaseConnected": false
+}

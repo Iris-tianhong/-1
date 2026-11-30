@@ -1,0 +1,15 @@
+{
+  "user_id": "700000000000000001",
+  "checkin_id": "76c1c04a-ad4f-4e27-9c39-2a203680c433",
+  "checkin_time_utc": "2010-01-01T00:00:00+00:00",
+  "latitude": "30.123",
+  "longitude": "120.456",
+  "location_id": "9999999",
+  "content": "冷备恢复验证 姓名测试 学号20260001",
+  "source_type": "manual",
+  "import_task_id": null,
+  "version": 1,
+  "created_at": "2026-11-25T04:51:29.721715+00:00",
+  "updated_at": "2026-11-25T04:51:29.721715+00:00",
+  "deleted_at": null
+}

@@ -1,0 +1,25 @@
+digraph G {
+ graph [rankdir=TB, bgcolor="white", pad="0.25", nodesep="0.35", ranksep="0.55", fontname="Noto Sans CJK SC", fontsize=17, label="Gowalla 系统架构\n接收端：单机 Linux 容器，两个工作节点", labelloc="t"];
+ node [shape=box, style="rounded,filled", fillcolor="#edf5fa", color="#286184", fontname="Noto Sans CJK SC", fontsize=12, margin="0.18,0.12"];
+ edge [color="#637f92", arrowsize=0.7, fontname="Noto Sans CJK SC", fontsize=10];
+ client [label="浏览器 / 管理页面\nHTTP API"];
+ subgraph cluster_host {
+  label="同一台 Windows 电脑的 Docker 环境"; color="#c8d9e5"; fontname="Noto Sans CJK SC"; fontsize=12;
+  api [label="api\n登录、查询与数据维护"];
+  jobs [label="jobs\n清洗与分块入库"];
+  runtime [label="运行目录\n上传、清洗与任务文件", fillcolor="#f3f5f6", color="#8b9ca7"];
+  coordinator [label="coordinator\nPostgreSQL + Citus + PostGIS",fillcolor="#174a70",fontcolor="white"];
+  w1 [label="worker1\n8个业务分片\n3,229,196 条",fillcolor="#dff4ed",color="#16866d"];
+  w2 [label="worker2\n8个业务分片\n3,213,066 条",fillcolor="#dff4ed",color="#16866d"];
+  {rank=same;api;runtime;}
+  {rank=same;jobs;coordinator;}
+  {rank=same;w1;w2;}
+  api -> coordinator [label="查询 / 维护"];
+  jobs -> coordinator [label="任务 / 提交凭证",constraint=false];
+  api -> runtime [label="上传",constraint=false];
+  runtime -> jobs [label="清洗文件",style=dashed];
+  coordinator -> w1 [label="按 user_id 哈希分布"];
+  coordinator -> w2;
+ }
+ client -> api [label="127.0.0.1:8000（当前本机）"];
+}

@@ -1,0 +1,11 @@
+{
+  "passed": true,
+  "databaseConnected": true,
+  "checks": [
+    "viewer login",
+    "real user time location query",
+    "one known check-in",
+    "map canvas",
+    "time distribution"
+  ]
+}

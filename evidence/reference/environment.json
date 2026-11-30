@@ -1,0 +1,14 @@
+{
+  "date": "2026-11-25",
+  "os": "Windows 11 Pro x86-64",
+  "cpu": "AMD Ryzen 9 5950X",
+  "memory_gib": 128,
+  "firmware_virtualization_enabled": false,
+  "hypervisor_present": false,
+  "virtual_machine_platform_enabled": false,
+  "wsl_feature_enabled": false,
+  "docker_detected": false,
+  "python_tests": "3.13.9",
+  "docker_installed_by_this_task": false,
+  "firewall_changed": false
+}
